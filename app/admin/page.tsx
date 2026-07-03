@@ -1,0 +1,288 @@
+// src/app/admin/page.tsx
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { MessageCircle, CheckCircle2, Trash2 } from 'lucide-react';
+import { Order, Product } from '../data';
+
+export default function AdminDashboard() {
+  const router = useRouter();
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [activeTab, setActiveTab] = useState<'products' | 'manage' | 'orders'>('products');
+  const [ordersList, setOrdersList] = useState<Order[]>([]);
+  const [productsList, setProductsList] = useState<Product[]>([]);
+
+  const [title, setTitle] = useState('');
+  const [price, setPrice] = useState('');
+  const [image, setImage] = useState('');
+  const [description, setDescription] = useState('');
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+
+  const loadData = () => {
+    fetch('/api/orders').then(res => res.json()).then(setOrdersList);
+    fetch('/api/products').then(res => res.json()).then(setProductsList);
+  };
+
+  useEffect(() => {
+    if (isLoggedIn) loadData();
+  }, [isLoggedIn]);
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64String = reader.result as string;
+        setImage(base64String);
+        setImagePreview(base64String);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (password === 'MalakHijab2026') {
+      setIsLoggedIn(true);
+      setError('');
+    } else {
+      setError('كلمة المرور غير مطابقة للسجلات الإدارية الخاصة بخمار ملاك.');
+    }
+  };
+
+  const handleCreateProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title || !price || !image) return alert('برجاء رفع صورة المنتج، وإدخال السعر بدقة!');
+
+    await fetch('/api/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title,
+        price: parseFloat(price),
+        image,
+        available: true,
+        description,
+      }),
+    });
+
+    alert('تم تحميل الصورة بنجاح وتوفير الحجاب في المتجر المفتوح!');
+    setTitle(''); setPrice(''); setImage(''); setDescription(''); setImagePreview(null);
+    loadData();
+    router.refresh();
+  };
+
+  const handleDeleteProduct = async (id: string, title: string) => {
+    if (!confirm(`متأكدة انك عايزة تمسحي "${title}" نهائياً؟`)) return;
+    await fetch(`/api/products/${id}`, { method: 'DELETE' });
+    loadData();
+    router.refresh();
+  };
+
+  const handleConfirmOrder = async (id: string) => {
+    await fetch(`/api/orders/${id}`, { method: 'PATCH' });
+    loadData();
+  };
+
+  const handleDeleteOrder = async (id: string) => {
+    if (!confirm('متأكدة انك عايزة تمسحي الطلبية دي نهائياً؟')) return;
+    await fetch(`/api/orders/${id}`, { method: 'DELETE' });
+    loadData();
+  };
+
+  // تحويل الرقم المصري لصيغة واتساب الدولية
+  const getWhatsappLink = (phone: string) => `https://wa.me/20${phone.replace(/^0/, '')}`;
+
+  if (!isLoggedIn) {
+    return (
+      <div className="max-w-md mx-auto mt-28 p-8 bg-white border border-stone-200 rounded-lg shadow-sm">
+        <h2 className="text-xl font-light tracking-widest text-center mb-8 text-stone-950">بوابة الإشراف والمخازن</h2>
+        <form onSubmit={handleLogin} className="space-y-5">
+          <div>
+            <label className="block text-[11px] font-bold text-stone-400 uppercase mb-2">كلمة المرور الإدارية</label>
+            <input
+              type="password"
+              className="w-full p-3 border border-stone-200 rounded-md focus:border-stone-900 outline-none text-center text-sm tracking-widest"
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
+          {error && <p className="text-xs text-stone-500 text-center font-light">{error}</p>}
+          <button type="submit" className="w-full bg-stone-900 text-white py-3.5 rounded-md text-xs font-bold tracking-widest uppercase hover:bg-stone-800 transition">
+            تسجيل الدخول
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  const pendingOrders = ordersList.filter(o => o.status !== 'confirmed');
+  const confirmedOrders = ordersList.filter(o => o.status === 'confirmed');
+
+  return (
+    <div className="max-w-4xl mx-auto mt-12 p-6">
+      <div className="flex border-b border-stone-200/60 mb-10 gap-6 text-sm">
+        <button onClick={() => setActiveTab('products')} className={`pb-3 font-medium tracking-wide border-b transition-all ${activeTab === 'products' ? 'border-stone-900 text-stone-900 font-semibold' : 'border-transparent text-stone-400'}`}>
+          إدراج منتج جديد
+        </button>
+        <button onClick={() => setActiveTab('manage')} className={`pb-3 font-medium tracking-wide border-b transition-all ${activeTab === 'manage' ? 'border-stone-900 text-stone-900 font-semibold' : 'border-transparent text-stone-400'}`}>
+          إدارة المنتجات ({productsList.length})
+        </button>
+        <button onClick={() => setActiveTab('orders')} className={`pb-3 font-medium tracking-wide border-b transition-all ${activeTab === 'orders' ? 'border-stone-900 text-stone-900 font-semibold' : 'border-transparent text-stone-400'}`}>
+          الطلبيات ({pendingOrders.length} قيد الانتظار)
+        </button>
+      </div>
+
+      {activeTab === 'products' && (
+        <div className="bg-white border border-stone-200/60 p-8 rounded-lg shadow-sm">
+          <form onSubmit={handleCreateProduct} className="space-y-6">
+            <div>
+              <label className="block text-xs font-bold text-stone-400 uppercase mb-1">اسم موديل الحجاب *</label>
+              <input type="text" required className="w-full p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="مثال: حجاب ميديوم بليسيه بيج باهت" value={title} onChange={e => setTitle(e.target.value)} />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-400 uppercase mb-1">السعر (ج.م) *</label>
+              <input type="number" required className="w-full p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="220" value={price} onChange={e => setPrice(e.target.value)} />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-400 uppercase mb-2">صورة الحجاب (رفع مباشر من جهازك) *</label>
+              <div className="flex items-center gap-4 border border-dashed border-stone-300 p-4 rounded-md bg-stone-50">
+                <input type="file" accept="image/*" required={!image} onChange={handleImageUpload} className="text-xs text-stone-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-stone-900 file:text-white hover:file:bg-stone-800 cursor-pointer" />
+                {imagePreview && <img src={imagePreview} alt="Preview" className="h-16 w-12 object-cover rounded border bg-white shadow-sm" />}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-400 uppercase mb-1">وصف الحجاب (اختياري)</label>
+              <textarea rows={3} className="w-full p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="اكتبي تفاصيل إضافية للخامة والملمس هنا..." value={description} onChange={e => setDescription(e.target.value)} />
+            </div>
+
+            <button type="submit" className="w-full bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold tracking-widest uppercase py-4 rounded-md transition shadow-sm">
+              حفظ ونشر السلعة بالمتجر
+            </button>
+          </form>
+        </div>
+      )}
+
+      {activeTab === 'manage' && (
+        <div className="space-y-3">
+          {productsList.length === 0 ? (
+            <div className="text-center py-16 bg-white rounded-lg border border-stone-200/60 text-stone-400 text-sm font-light">
+              لا توجد أي منتجات حالياً بالمتجر.
+            </div>
+          ) : (
+            productsList.map((product) => (
+              <div key={product.id} className="bg-white p-4 rounded-lg border border-stone-200/60 shadow-sm flex items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <img src={product.image} alt={product.title} className="w-14 h-14 object-cover rounded-md border border-stone-200" />
+                  <div>
+                    <h3 className="font-medium text-stone-900 text-sm">{product.title}</h3>
+                    <p className="text-xs text-stone-500">{product.price} ج.م</p>
+                  </div>
+                </div>
+                <button onClick={() => handleDeleteProduct(product.id, product.title)} className="text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50 transition">
+                  حذف
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {activeTab === 'orders' && (
+        <div className="space-y-10">
+          {/* الطلبيات قيد الانتظار */}
+          <div>
+            <h3 className="text-sm font-bold text-stone-900 uppercase tracking-wider mb-4 flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+              قيد الانتظار ({pendingOrders.length})
+            </h3>
+            <div className="space-y-3">
+              {pendingOrders.length === 0 ? (
+                <div className="text-center py-10 bg-white rounded-lg border border-stone-200/60 text-stone-400 text-sm font-light">لا توجد طلبيات قيد الانتظار حالياً.</div>
+              ) : (
+                pendingOrders.map((order) => (
+                  <div key={order.id} className="bg-white p-6 rounded-lg border border-amber-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-3">
+                        <span className="bg-stone-100 text-stone-800 text-[10px] font-mono font-bold px-2 py-0.5 rounded border border-stone-200">{order.id}</span>
+                        <h3 className="font-medium text-stone-900 text-base">{order.customerName}</h3>
+                      </div>
+                      <p className="text-sm text-stone-500 font-light">
+                        المنتج المحجوز: <span className="font-normal text-stone-800">{order.productTitle}</span>
+                        {' '}× <span className="font-semibold text-stone-900">{order.quantity}</span>
+                      </p>
+                      <p className="text-[11px] text-stone-400 font-light">تاريخ تلقي الطلب المباشر: {order.createdAt}</p>
+                    </div>
+
+                    <div className="flex flex-col md:items-end gap-3">
+                      <div className="bg-stone-50 p-4 rounded-md border border-stone-100 text-xs text-stone-600 min-w-[220px] space-y-1.5">
+                        <a href={getWhatsappLink(order.customerPhone)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-green-700 font-bold hover:underline">
+                          <MessageCircle size={14} /> {order.customerPhone}
+                        </a>
+                        <div>📍 العنوان المسجل: <span className="text-stone-900 font-normal">{order.customerCity}، {order.customerCountry}</span></div>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <button onClick={() => handleConfirmOrder(order.id)} className="flex items-center gap-1.5 text-xs font-bold text-green-700 border border-green-200 px-3 py-1.5 rounded-full hover:bg-green-50 transition">
+                          <CheckCircle2 size={14} /> تأكيد
+                        </button>
+                        <button onClick={() => handleDeleteOrder(order.id)} className="flex items-center gap-1.5 text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50 transition">
+                          <Trash2 size={14} /> حذف
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* الطلبيات المؤكدة */}
+          <div>
+            <h3 className="text-sm font-bold text-stone-900 uppercase tracking-wider mb-4 flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-green-600"></span>
+              مؤكدة ({confirmedOrders.length})
+            </h3>
+            <div className="space-y-3">
+              {confirmedOrders.length === 0 ? (
+                <div className="text-center py-10 bg-white rounded-lg border border-stone-200/60 text-stone-400 text-sm font-light">لا توجد طلبيات مؤكدة بعد.</div>
+              ) : (
+                confirmedOrders.map((order) => (
+                  <div key={order.id} className="bg-white p-6 rounded-lg border border-green-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-6 opacity-90">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-3">
+                        <span className="bg-green-50 text-green-700 text-[10px] font-mono font-bold px-2 py-0.5 rounded border border-green-200">{order.id}</span>
+                        <h3 className="font-medium text-stone-900 text-base">{order.customerName}</h3>
+                      </div>
+                      <p className="text-sm text-stone-500 font-light">
+                        المنتج المحجوز: <span className="font-normal text-stone-800">{order.productTitle}</span>
+                        {' '}× <span className="font-semibold text-stone-900">{order.quantity}</span>
+                      </p>
+                      <p className="text-[11px] text-stone-400 font-light">تاريخ تلقي الطلب المباشر: {order.createdAt}</p>
+                    </div>
+
+                    <div className="flex flex-col md:items-end gap-3">
+                      <a href={getWhatsappLink(order.customerPhone)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-green-700 font-bold text-xs hover:underline">
+                        <MessageCircle size={14} /> {order.customerPhone}
+                      </a>
+                      <button onClick={() => handleDeleteOrder(order.id)} className="flex items-center gap-1.5 text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50 transition">
+                        <Trash2 size={14} /> حذف
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
