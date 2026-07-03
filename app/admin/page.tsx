@@ -3,14 +3,16 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { MessageCircle, CheckCircle2, Trash2 } from 'lucide-react';
+import { MessageCircle, CheckCircle2, Trash2, LogOut } from 'lucide-react';
 import { Order, Product } from '../data';
 
 export default function AdminDashboard() {
   const router = useRouter();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [isSubmittingLogin, setIsSubmittingLogin] = useState(false);
   const [activeTab, setActiveTab] = useState<'products' | 'manage' | 'orders'>('products');
   const [ordersList, setOrdersList] = useState<Order[]>([]);
   const [productsList, setProductsList] = useState<Product[]>([]);
@@ -25,6 +27,17 @@ export default function AdminDashboard() {
     fetch('/api/orders').then(res => res.json()).then(setOrdersList);
     fetch('/api/products').then(res => res.json()).then(setProductsList);
   };
+
+  // التحقق من وجود جلسة سارية بالفعل (مثلاً بعد تحديث الصفحة)
+  useEffect(() => {
+    fetch('/api/admin/login')
+      .then(res => res.json())
+      .then(data => {
+        setIsLoggedIn(!!data.loggedIn);
+        setCheckingSession(false);
+      })
+      .catch(() => setCheckingSession(false));
+  }, []);
 
   useEffect(() => {
     if (isLoggedIn) loadData();
@@ -43,14 +56,35 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password === 'MalakHijab2026') {
-      setIsLoggedIn(true);
-      setError('');
-    } else {
-      setError('كلمة المرور غير مطابقة للسجلات الإدارية الخاصة بخمار ملاك.');
+    setIsSubmittingLogin(true);
+    setError('');
+
+    try {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        setIsLoggedIn(true);
+        setPassword('');
+      } else {
+        setError(data.error || 'حدث خطأ أثناء تسجيل الدخول.');
+      }
+    } catch {
+      setError('تعذر الاتصال بالسيرفر، حاولي مرة أخرى.');
+    } finally {
+      setIsSubmittingLogin(false);
     }
+  };
+
+  const handleLogout = async () => {
+    await fetch('/api/admin/login', { method: 'DELETE' });
+    setIsLoggedIn(false);
   };
 
   const handleCreateProduct = async (e: React.FormEvent) => {
@@ -96,6 +130,10 @@ export default function AdminDashboard() {
   // تحويل الرقم المصري لصيغة واتساب الدولية
   const getWhatsappLink = (phone: string) => `https://wa.me/20${phone.replace(/^0/, '')}`;
 
+  if (checkingSession) {
+    return <div className="text-center py-32 text-stone-400 text-sm font-light">جاري التحقق من الجلسة...</div>;
+  }
+
   if (!isLoggedIn) {
     return (
       <div className="max-w-md mx-auto mt-28 p-8 bg-white border border-stone-200 rounded-lg shadow-sm">
@@ -112,8 +150,8 @@ export default function AdminDashboard() {
             />
           </div>
           {error && <p className="text-xs text-stone-500 text-center font-light">{error}</p>}
-          <button type="submit" className="w-full bg-stone-900 text-white py-3.5 rounded-md text-xs font-bold tracking-widest uppercase hover:bg-stone-800 transition">
-            تسجيل الدخول
+          <button type="submit" disabled={isSubmittingLogin} className="w-full bg-stone-900 text-white py-3.5 rounded-md text-xs font-bold tracking-widest uppercase hover:bg-stone-800 transition disabled:opacity-50">
+            {isSubmittingLogin ? 'جاري التحقق...' : 'تسجيل الدخول'}
           </button>
         </form>
       </div>
@@ -125,15 +163,20 @@ export default function AdminDashboard() {
 
   return (
     <div className="max-w-4xl mx-auto mt-12 p-6">
-      <div className="flex border-b border-stone-200/60 mb-10 gap-6 text-sm">
-        <button onClick={() => setActiveTab('products')} className={`pb-3 font-medium tracking-wide border-b transition-all ${activeTab === 'products' ? 'border-stone-900 text-stone-900 font-semibold' : 'border-transparent text-stone-400'}`}>
-          إدراج منتج جديد
-        </button>
-        <button onClick={() => setActiveTab('manage')} className={`pb-3 font-medium tracking-wide border-b transition-all ${activeTab === 'manage' ? 'border-stone-900 text-stone-900 font-semibold' : 'border-transparent text-stone-400'}`}>
-          إدارة المنتجات ({productsList.length})
-        </button>
-        <button onClick={() => setActiveTab('orders')} className={`pb-3 font-medium tracking-wide border-b transition-all ${activeTab === 'orders' ? 'border-stone-900 text-stone-900 font-semibold' : 'border-transparent text-stone-400'}`}>
-          الطلبيات ({pendingOrders.length} قيد الانتظار)
+      <div className="flex items-center justify-between border-b border-stone-200/60 mb-10 gap-6 text-sm">
+        <div className="flex gap-6">
+          <button onClick={() => setActiveTab('products')} className={`pb-3 font-medium tracking-wide border-b transition-all ${activeTab === 'products' ? 'border-stone-900 text-stone-900 font-semibold' : 'border-transparent text-stone-400'}`}>
+            إدراج منتج جديد
+          </button>
+          <button onClick={() => setActiveTab('manage')} className={`pb-3 font-medium tracking-wide border-b transition-all ${activeTab === 'manage' ? 'border-stone-900 text-stone-900 font-semibold' : 'border-transparent text-stone-400'}`}>
+            إدارة المنتجات ({productsList.length})
+          </button>
+          <button onClick={() => setActiveTab('orders')} className={`pb-3 font-medium tracking-wide border-b transition-all ${activeTab === 'orders' ? 'border-stone-900 text-stone-900 font-semibold' : 'border-transparent text-stone-400'}`}>
+            الطلبيات ({pendingOrders.length} قيد الانتظار)
+          </button>
+        </div>
+        <button onClick={handleLogout} className="flex items-center gap-1.5 text-xs font-bold text-stone-400 hover:text-stone-900 transition pb-3">
+          <LogOut size={14} /> خروج
         </button>
       </div>
 
@@ -197,7 +240,6 @@ export default function AdminDashboard() {
 
       {activeTab === 'orders' && (
         <div className="space-y-10">
-          {/* الطلبيات قيد الانتظار */}
           <div>
             <h3 className="text-sm font-bold text-stone-900 uppercase tracking-wider mb-4 flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-amber-500"></span>
@@ -244,7 +286,6 @@ export default function AdminDashboard() {
             </div>
           </div>
 
-          {/* الطلبيات المؤكدة */}
           <div>
             <h3 className="text-sm font-bold text-stone-900 uppercase tracking-wider mb-4 flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-green-600"></span>
