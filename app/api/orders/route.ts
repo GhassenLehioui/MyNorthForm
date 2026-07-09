@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   };
 
   const result = await db.collection('orders').insertOne(orderDoc);
-await sendTelegramMessage(`
+  await sendTelegramMessage(`
 🛒 <b>طلب جديد!</b>
 
 📦 المنتج:
