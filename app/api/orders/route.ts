@@ -33,6 +33,7 @@ export async function POST(request: Request) {
   };
 
   const result = await db.collection('orders').insertOne(orderDoc);
+try{
   await sendTelegramMessage(`
 🛒 <b>طلب جديد!</b>
 
@@ -57,5 +58,8 @@ ${orderDoc.customerCity}
 ⏰ التاريخ:
 ${orderDoc.createdAt}
 `);
+} catch (err) {
+  console.error('Failed to send Telegram notification:', err);
+}
   return NextResponse.json({ ...orderDoc, id: result.insertedId.toString() });
 }
