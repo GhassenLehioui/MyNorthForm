@@ -1,7 +1,7 @@
 // src/app/api/orders/route.ts
 import { NextResponse } from 'next/server';
 import { getDb } from '@/app/lib/mongodb';
-
+import { sendTelegramMessage } from '@/app/lib/telegram';
 export async function GET() {
   const db = await getDb();
   const docs = await db.collection('orders').find().sort({ _id: -1 }).toArray();
@@ -33,6 +33,29 @@ export async function POST(request: Request) {
   };
 
   const result = await db.collection('orders').insertOne(orderDoc);
+await sendTelegramMessage(`
+🛒 <b>طلب جديد!</b>
 
+📦 المنتج:
+${orderDoc.productTitle}
+
+🔢 الكمية:
+${orderDoc.quantity}
+
+👤 الزبون:
+${orderDoc.customerName}
+
+📞 الهاتف:
+${orderDoc.customerPhone}
+
+🌍 الدولة:
+${orderDoc.customerCountry}
+
+🏙 المدينة:
+${orderDoc.customerCity}
+
+⏰ التاريخ:
+${orderDoc.createdAt}
+`);
   return NextResponse.json({ ...orderDoc, id: result.insertedId.toString() });
 }

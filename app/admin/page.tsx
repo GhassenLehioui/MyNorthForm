@@ -30,13 +30,21 @@ export default function AdminDashboard() {
 
   // التحقق من وجود جلسة سارية بالفعل (مثلاً بعد تحديث الصفحة)
   useEffect(() => {
+    console.log('🔍 Checking session...');
     fetch('/api/admin/login')
-      .then(res => res.json())
+      .then(res => {
+        console.log('✅ Session check response:', res.status);
+        return res.json();
+      })
       .then(data => {
+        console.log('📦 Session data:', data);
         setIsLoggedIn(!!data.loggedIn);
         setCheckingSession(false);
       })
-      .catch(() => setCheckingSession(false));
+      .catch(err => {
+        console.error('❌ Session check error:', err);
+        setCheckingSession(false);
+      });
   }, []);
 
   useEffect(() => {
@@ -147,6 +155,7 @@ export default function AdminDashboard() {
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              disabled={isSubmittingLogin}
             />
           </div>
           {error && <p className="text-xs text-stone-500 text-center font-light">{error}</p>}
