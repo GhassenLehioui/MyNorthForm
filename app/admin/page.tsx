@@ -135,8 +135,20 @@ export default function AdminDashboard() {
     loadData();
   };
 
-  // تحويل الرقم المصري لصيغة واتساب الدولية
-  const getWhatsappLink = (phone: string) => `https://wa.me/20${phone.replace(/^0/, '')}`;
+  const getWhatsappLink = (phone: string, country: string) => {
+    if (country === 'تونس' || country === 'Tunisia') {
+      const digits = phone.replace(/\D/g, '');
+      const nationalNumber =
+        digits.startsWith('00216') && digits.length === 13
+          ? digits.slice(5)
+          : digits.startsWith('216') && digits.length === 11
+            ? digits.slice(3)
+            : digits;
+      return `https://wa.me/216${nationalNumber}`;
+    }
+
+    return `https://wa.me/20${phone.replace(/^0/, '')}`;
+  };
 
   if (checkingSession) {
     return <div className="text-center py-32 text-stone-400 text-sm font-light">جاري التحقق من الجلسة...</div>;
@@ -274,7 +286,7 @@ export default function AdminDashboard() {
 
                     <div className="flex flex-col md:items-end gap-3">
                       <div className="bg-stone-50 p-4 rounded-md border border-stone-100 text-xs text-stone-600 min-w-[220px] space-y-1.5">
-                        <a href={getWhatsappLink(order.customerPhone)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-green-700 font-bold hover:underline">
+                        <a href={getWhatsappLink(order.customerPhone, order.customerCountry)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-green-700 font-bold hover:underline">
                           <MessageCircle size={14} /> {order.customerPhone}
                         </a>
                         <div>📍 العنوان المسجل: <span className="text-stone-900 font-normal">{order.customerCity}، {order.customerCountry}</span></div>
@@ -319,7 +331,7 @@ export default function AdminDashboard() {
                     </div>
 
                     <div className="flex flex-col md:items-end gap-3">
-                      <a href={getWhatsappLink(order.customerPhone)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-green-700 font-bold text-xs hover:underline">
+                      <a href={getWhatsappLink(order.customerPhone, order.customerCountry)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-green-700 font-bold text-xs hover:underline">
                         <MessageCircle size={14} /> {order.customerPhone}
                       </a>
                       <button onClick={() => handleDeleteOrder(order.id)} className="flex items-center gap-1.5 text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50 transition">

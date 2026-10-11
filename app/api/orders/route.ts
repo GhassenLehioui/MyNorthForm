@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/app/lib/mongodb';
 import { sendTelegramMessage } from '@/app/lib/telegram';
+import { normalizeTunisianPhone } from '@/app/lib/phone';
 export async function GET() {
   const db = await getDb();
   const docs = await db.collection('orders').find().sort({ _id: -1 }).toArray();
@@ -22,11 +23,25 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const orderData = await request.json();
+  const customerPhone =
+    typeof orderData.customerPhone === 'string'
+      ? normalizeTunisianPhone(orderData.customerPhone)
+      : null;
+
+  if (!customerPhone) {
+    return NextResponse.json(
+      { error: 'يرجى إدخال رقم هاتف تونسي صحيح من 8 أرقام.' },
+      { status: 400 },
+    );
+  }
+
   const db = await getDb();
   const createdAt = new Date().toLocaleDateString('ar-EG', { hour: '2-digit', minute: '2-digit' });
 
   const orderDoc = {
     ...orderData,
+    customerPhone,
+    customerCountry: 'تونس',
     quantity: orderData.quantity && orderData.quantity > 0 ? orderData.quantity : 1,
     status: 'pending',
     createdAt,

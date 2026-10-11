@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { Product } from '../../data';
+import { normalizeTunisianPhone } from '../../lib/phone';
 
 export default function ProductDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -15,7 +16,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [country] = useState('مصر');
+  const [country] = useState('تونس');
   const [city, setCity] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -35,7 +36,8 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name || !phone || !city) return alert('الرجاء تعبئة كافة بيانات التوصيل!');
-    if (!/^01[0-2,5]{1}[0-9]{8}$/.test(phone)) return alert('من فضلك أدخلي رقم هاتف مصري صحيح (مثال: 01012345678)');
+    const normalizedPhone = normalizeTunisianPhone(phone);
+    if (!normalizedPhone) return alert('يرجى إدخال رقم هاتف تونسي صحيح من 8 أرقام (مثال: 20123456 أو +216 20123456).');
     if (!quantity || quantity < 1) return alert('يجب اختيار كمية واحدة على الأقل!');
 
     setIsSubmitting(true);
@@ -47,7 +49,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         productTitle: product.title,
         quantity,
         customerName: name,
-        customerPhone: phone,
+        customerPhone: normalizedPhone,
         customerCountry: country,
         customerCity: city,
       }),
@@ -100,7 +102,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
                 <div>
                   <label className="block text-[11px] font-bold text-stone-400 mb-1">رقم الموبايل</label>
-                  <input type="tel" required placeholder="01012345678" className="w-full p-3 bg-white border border-stone-200 rounded-md focus:border-stone-900 outline-none text-sm text-left transition" value={phone} onChange={e => setPhone(e.target.value)} />
+                  <input type="tel" required inputMode="tel" placeholder="20123456 أو +216 20123456" className="w-full p-3 bg-white border border-stone-200 rounded-md focus:border-stone-900 outline-none text-sm text-left transition" value={phone} onChange={e => setPhone(e.target.value)} />
                 </div>
 
                 <div>
