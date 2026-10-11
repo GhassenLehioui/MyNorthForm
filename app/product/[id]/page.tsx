@@ -37,7 +37,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
     e.preventDefault();
     if (!name || !phone || !city) return alert('الرجاء تعبئة كافة بيانات التوصيل!');
     const normalizedPhone = normalizeTunisianPhone(phone);
-    if (!normalizedPhone) return alert('يرجى إدخال رقم هاتف تونسي صحيح من 8 أرقام (مثال: 20123456 أو +216 20123456).');
+    if (!normalizedPhone) return alert('يرجى إدخال رقم هاتف تونسي صحيح )');
     if (!quantity || quantity < 1) return alert('يجب اختيار كمية واحدة على الأقل!');
 
     setIsSubmitting(true);
@@ -80,7 +80,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         <div className="space-y-8">
           <div className="border-b border-stone-200/60 pb-5">
             <h1 className="text-2xl font-light text-stone-900 tracking-wide mb-2">{product.title}</h1>
-            <span className="text-xl font-semibold text-stone-900">{product.price} ج.م</span>
+            <span className="text-xl font-semibold text-stone-900">{product.price}dt</span>
           </div>
 
           <div>
@@ -97,16 +97,16 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
               <form onSubmit={handleCheckout} className="space-y-4">
                 <div>
                   <label className="block text-[11px] font-bold text-stone-400 mb-1">الاسم الكامل</label>
-                  <input type="text" required placeholder="سارة أحمد" className="w-full p-3 bg-white border border-stone-200 rounded-md focus:border-stone-900 outline-none text-sm transition" value={name} onChange={e => setName(e.target.value)} />
+                  <input type="text" required placeholder="name" className="w-full p-3 bg-white border border-stone-200 rounded-md focus:border-stone-900 outline-none text-sm transition" value={name} onChange={e => setName(e.target.value)} />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-stone-400 mb-1">رقم الموبايل</label>
-                  <input type="tel" required inputMode="tel" placeholder="20123456 أو +216 20123456" className="w-full p-3 bg-white border border-stone-200 rounded-md focus:border-stone-900 outline-none text-sm text-left transition" value={phone} onChange={e => setPhone(e.target.value)} />
+                  <label className="block text-[11px] font-bold text-stone-400 mb-1">tel: </label>
+                  <input type="tel" required inputMode="tel" placeholder="telephone" className="w-full p-3 bg-white border border-stone-200 rounded-md focus:border-stone-900 outline-none text-sm text-left transition" value={phone} onChange={e => setPhone(e.target.value)} />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-stone-400 mb-1">الكمية المطلوبة</label>
+                  <label className="block text-[11px] font-bold text-stone-400 mb-1"> </label>
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
@@ -140,12 +140,12 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-stone-400 mb-1">المحافظة / المدينة</label>
-                    <input type="text" required placeholder="القاهرة" className="w-full p-3 bg-white border border-stone-200 rounded-md focus:border-stone-900 outline-none text-sm transition" value={city} onChange={e => setCity(e.target.value)} />
+                    <input type="text" required placeholder="تونس" className="w-full p-3 bg-white border border-stone-200 rounded-md focus:border-stone-900 outline-none text-sm transition" value={city} onChange={e => setCity(e.target.value)} />
                   </div>
                 </div>
 
                 <button type="submit" disabled={isSubmitting} className="w-full mt-2 bg-stone-900 hover:bg-stone-800 text-white font-medium text-sm py-4 rounded-md tracking-widest shadow-sm transition-all duration-300">
-                  {isSubmitting ? 'جاري إرسال الطلبية...' : 'تأكيد الطلب وشحن المنتج'}
+                  {isSubmitting ? 'جاري إرسال الطلبية...' : 'تأكيد الطلب  '}
                 </button>
               </form>
             )}

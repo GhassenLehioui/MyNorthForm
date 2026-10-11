@@ -34,7 +34,7 @@ export default function ProductGrid({ initialProducts }: { initialProducts: Prod
                 {product.title}
               </h3>
               <span className="mt-1.5 text-sm font-semibold text-stone-900">
-                {product.price} ج.م
+                {product.price}dt
               </span>
               <span className="text-[11px] text-stone-400 mt-1 font-light block">
                 {product.available ? 'متوفر الآن' : 'سيتم توفيره قريباً'}
