@@ -17,7 +17,7 @@ button{font:inherit;cursor:pointer}
 .desktop-nav{gap:32px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#65685f}
 .nav-actions{gap:18px}.language-button,.admin-link,.bag-link{display:flex;align-items:center;gap:8px;border:0;background:transparent;font-size:11px;color:var(--ink)}.language-button{padding:9px 11px;border:1px solid var(--line)}.admin-link{color:#6e7168}.bag-link{padding:8px}
 .hero{height:min(720px,78vw);min-height:570px;position:relative;overflow:hidden;background:#333}
-.hero-image{position:absolute;inset:0;background-image:url('https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=2200&q=90');background-position:center 36%;background-size:cover;transform:scale(1.01)}
+.hero-image{position:absolute;inset:0;background-image:url('https://images.unsplash.com/photo-1617137968427-85924c800a22?auto=format&fit=crop&w=2200&q=90');background-position:center 36%;background-size:cover;transform:scale(1.01)}
 .hero-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(12,15,12,.72),rgba(12,15,12,.28) 58%,rgba(12,15,12,.05))}
 .hero-content{position:relative;color:white;padding-top:clamp(120px,17vw,230px)}
 .eyebrow{font-size:10px;letter-spacing:.25em;text-transform:uppercase;color:#d3d9c9;font-weight:600}.hero h1{font-size:clamp(58px,8vw,112px);line-height:.96;letter-spacing:-.075em;font-weight:500;white-space:pre-line;margin:25px 0 22px}.hero h1 span{display:block}.hero-content p{max-width:390px;color:#e1e1d9;font-size:14px;line-height:1.8;margin:0 0 30px}
