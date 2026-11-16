@@ -2,23 +2,16 @@
  * Run manually after taking a MongoDB backup:
  *   MONGODB_URI="..." node scripts/migrate-products-to-northform.mjs
  *
- * Updates existing product documents in place (same _id, price and availability),
- * replaces old image payloads with fresh hosted fashion photography URLs, and
- * leaves the orders collection completely untouched.
+ * Updates existing product documents in place (same _id, price, availability,
+ * and current image fields). Product photos are intentionally NOT changed here:
+ * upload/replace each photo manually from the authenticated admin app.
+ * The orders collection is never modified.
  */
 import { MongoClient } from 'mongodb';
 
 const uri = process.env.MONGODB_URI;
 if (!uri) throw new Error('Set MONGODB_URI before running this migration.');
 
-const photos = [
-  'https://images.unsplash.com/photo-1603252109303-2751441dd157?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1618354691373-d851c5c3a990?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1523398002811-999ca8dec234?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1617137968427-85924c800a22?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1598033129183-c4f50c736f10?auto=format&fit=crop&w=1000&q=85',
-];
 const catalog = [
   { titleFr: 'Chemise Oxford essentielle', titleAr: 'قميص أكسفورد كلاسيكي', category: 'shirts', descriptionFr: 'Une chemise polyvalente aux lignes nettes.', descriptionAr: 'قميص عملي بتصميم أنيق وتفاصيل بسيطة.' },
   { titleFr: 'T-shirt premium coupe ample', titleAr: 'تيشيرت واسع بخامة ممتازة', category: 'streetwear', descriptionFr: 'Un essentiel confortable pour tous les jours.', descriptionAr: 'قطعة أساسية مريحة للاستخدام اليومي.' },
@@ -42,13 +35,13 @@ try {
       return { updateOne: { filter: { _id: doc._id }, update: { $set: {
         title: item.titleFr, titleFr: item.titleFr, titleAr: item.titleAr,
         description: item.descriptionFr, descriptionFr: item.descriptionFr, descriptionAr: item.descriptionAr,
-        category: item.category, image: photos[index % photos.length],
+        category: item.category,
         sizes: ['S', 'M', 'L', 'XL', 'XXL'],
-        imageProvider: 'unsplash-placeholder',
-      }, $unset: { imageBase64: '', oldImage: '' } } } };
+      } } } };
     });
     const result = await products.bulkWrite(operations, { ordered: false });
-    console.log(`Updated ${result.modifiedCount} existing product(s). Prices, availability, IDs and orders were preserved.`);
+    console.log(`Updated ${result.modifiedCount} existing product(s). IDs, prices, availability, photos and orders were preserved.`);
+    console.log('Upload or replace product photos manually from the authenticated admin app.');
   }
   await products.createIndex({ category: 1, available: 1, _id: -1 });
   await products.createIndex({ _id: -1 });
