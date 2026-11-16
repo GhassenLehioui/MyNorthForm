@@ -18,6 +18,8 @@ export default function AdminDashboard() {
   const [productsList, setProductsList] = useState<Product[]>([]);
 
   const [title, setTitle] = useState('');
+  const [titleAr, setTitleAr] = useState('');
+  const [descriptionAr, setDescriptionAr] = useState('');
   const [price, setPrice] = useState('');
   const [image, setImage] = useState('');
   const [description, setDescription] = useState('');
@@ -119,7 +121,7 @@ export default function AdminDashboard() {
     });
 
     alert('تم نشر المنتج بنجاح في المتجر!');
-    setTitle(''); setPrice(''); setImage(''); setDescription(''); setImagePreview(null);
+    setTitle(''); setTitleAr(''); setPrice(''); setImage(''); setDescription(''); setDescriptionAr(''); setImagePreview(null);
     loadData();
     router.refresh();
   };
@@ -210,10 +212,11 @@ export default function AdminDashboard() {
 
       {activeTab === 'products' && (
         <div className="bg-white border border-stone-200/60 p-8 rounded-lg shadow-sm">
-          <form onSubmit={handleCreateProduct} className="space-y-6">
+          <form onSubmit={handleCreateProduct} className="space-y-6">\n            {error && <p className="text-sm text-red-600">{error}</p>}
             <div>
-              <label className="block text-xs font-bold text-stone-400 uppercase mb-1">اسم موديل الحجاب *</label>
+              <label className="block text-xs font-bold text-stone-400 uppercase mb-1">Nom du produit (français) *</label>
               <input type="text" required className="w-full p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="مثال: قميص أكسفورد كلاسيكي" value={title} onChange={e => setTitle(e.target.value)} />
+              <input type="text" required className="w-full mt-3 p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="اسم المنتج بالعربية" value={titleAr} onChange={e => setTitleAr(e.target.value)} />
             </div>
 
             <div>
@@ -232,6 +235,7 @@ export default function AdminDashboard() {
             <div>
               <label className="block text-xs font-bold text-stone-400 uppercase mb-1">وصف المنتج (اختياري)</label>
               <textarea rows={3} className="w-full p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="أضف تفاصيل القماش والمقاس والقصّة..." value={description} onChange={e => setDescription(e.target.value)} />
+              <textarea rows={3} className="w-full mt-3 p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="وصف المنتج بالعربية..." value={descriptionAr} onChange={e => setDescriptionAr(e.target.value)} />
             </div>
 
             <button type="submit" className="w-full bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold tracking-widest uppercase py-4 rounded-md transition shadow-sm">
