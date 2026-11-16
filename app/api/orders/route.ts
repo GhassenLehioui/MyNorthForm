@@ -58,6 +58,6 @@ export async function POST(request: Request) {
   };
   const result = await db.collection('orders').insertOne(orderDoc);
   // The order is durable before notification. Notification failure never loses the order.
-  void sendTelegramMessage(`🛒 New NORTHFORM order\nProduct: ${orderDoc.productTitle}\nSize: ${requestedSize}\nQuantity: ${quantity}\nCustomer: ${customerName}\nPhone: ${customerPhone}\nCity: ${customerCity}`).catch(err => console.error('Telegram notification failed', err));
+  await sendTelegramMessage(`🛒 New NORTHFORM order\nProduct: ${orderDoc.productTitle}\nSize: ${requestedSize}\nQuantity: ${quantity}\nCustomer: ${customerName}\nPhone: ${customerPhone}\nCity: ${customerCity}`).catch(err => console.error('Telegram notification failed', err));
   return NextResponse.json({ success: true, orderId: result.insertedId.toString() }, { status: 201 });
 }
