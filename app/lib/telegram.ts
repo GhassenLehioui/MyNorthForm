@@ -13,6 +13,7 @@ export async function sendTelegramMessage(message: string) {
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(3500),
       body: JSON.stringify({
         chat_id: chatId,
         text: message,
