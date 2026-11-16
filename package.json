@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "migrate:products": "node scripts/migrate-products-to-northform.mjs"
   },
   "dependencies": {
     "framer-motion": "^12.42.2",
