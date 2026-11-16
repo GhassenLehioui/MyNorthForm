@@ -246,7 +246,8 @@ export default function AdminDashboard() {
       {activeTab === 'products' && (
         <div className="bg-white border border-stone-200/60 p-8 rounded-lg shadow-sm">
           <h2 className="text-lg font-medium mb-6">{editingProductId ? "تعديل المنتج وتغيير صورته" : "إضافة منتج جديد"}</h2>
-          <form onSubmit={handleSaveProduct} className="space-y-6">\n            {error && <p className="text-sm text-red-600">{error}</p>}
+          <form onSubmit={handleSaveProduct} className="space-y-6">
+            {error && <p className="text-sm text-red-600">{error}</p>}
             <div>
               <label className="block text-xs font-bold text-stone-400 uppercase mb-1">Nom du produit (français) *</label>
               <input type="text" required className="w-full p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="مثال: قميص أكسفورد كلاسيكي" value={title} onChange={e => setTitle(e.target.value)} />
