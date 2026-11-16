@@ -24,8 +24,8 @@ export default function AdminDashboard() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
 
   const loadData = () => {
-    fetch('/api/orders').then(res => res.json()).then(setOrdersList);
-    fetch('/api/products').then(res => res.json()).then(setProductsList);
+    fetch('/api/orders?limit=100').then(res => res.ok ? res.json() : { orders: [] }).then(data => setOrdersList(data.orders || []));
+    fetch('/api/products?limit=48').then(res => res.ok ? res.json() : { products: [] }).then(data => setProductsList(data.products || []));
   };
 
   // التحقق من وجود جلسة سارية بالفعل (مثلاً بعد تحديث الصفحة)
@@ -51,16 +51,23 @@ export default function AdminDashboard() {
     if (isLoggedIn) loadData();
   }, [isLoggedIn]);
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64String = reader.result as string;
-        setImage(base64String);
-        setImagePreview(base64String);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) return setError('الصورة يجب ألا تتجاوز 5 ميغابايت.');
+    const preview = URL.createObjectURL(file);
+    setImagePreview(preview);
+    setError('');
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const response = await fetch('/api/upload', { method: 'POST', body: form });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Image upload failed');
+      setImage(data.url);
+    } catch (err) {
+      setImagePreview(null);
+      setError(err instanceof Error ? err.message : 'تعذر رفع الصورة.');
     }
   };
 
@@ -111,7 +118,7 @@ export default function AdminDashboard() {
       }),
     });
 
-    alert('تم تحميل الصورة بنجاح وتوفير الحجاب في المتجر المفتوح!');
+    alert('تم نشر المنتج بنجاح في المتجر!');
     setTitle(''); setPrice(''); setImage(''); setDescription(''); setImagePreview(null);
     loadData();
     router.refresh();
@@ -157,7 +164,7 @@ export default function AdminDashboard() {
   if (!isLoggedIn) {
     return (
       <div className="max-w-md mx-auto mt-28 p-8 bg-white border border-stone-200 rounded-lg shadow-sm">
-        <h2 className="text-xl font-light tracking-widest text-center mb-8 text-stone-950">بوابة الإشراف والمخازن</h2>
+        <h2 className="text-xl font-light tracking-widest text-center mb-8 text-stone-950">NORTHFORM — إدارة المتجر</h2>
         <form onSubmit={handleLogin} className="space-y-5">
           <div>
             <label className="block text-[11px] font-bold text-stone-400 uppercase mb-2">كلمة المرور الإدارية</label>
@@ -187,7 +194,7 @@ export default function AdminDashboard() {
       <div className="flex items-center justify-between border-b border-stone-200/60 mb-10 gap-6 text-sm">
         <div className="flex gap-6">
           <button onClick={() => setActiveTab('products')} className={`pb-3 font-medium tracking-wide border-b transition-all ${activeTab === 'products' ? 'border-stone-900 text-stone-900 font-semibold' : 'border-transparent text-stone-400'}`}>
-            إدراج منتج جديد
+            إضافة منتج
           </button>
           <button onClick={() => setActiveTab('manage')} className={`pb-3 font-medium tracking-wide border-b transition-all ${activeTab === 'manage' ? 'border-stone-900 text-stone-900 font-semibold' : 'border-transparent text-stone-400'}`}>
             إدارة المنتجات ({productsList.length})
@@ -206,16 +213,16 @@ export default function AdminDashboard() {
           <form onSubmit={handleCreateProduct} className="space-y-6">
             <div>
               <label className="block text-xs font-bold text-stone-400 uppercase mb-1">اسم موديل الحجاب *</label>
-              <input type="text" required className="w-full p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="مثال: حجاب ميديوم بليسيه بيج باهت" value={title} onChange={e => setTitle(e.target.value)} />
+              <input type="text" required className="w-full p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="مثال: قميص أكسفورد كلاسيكي" value={title} onChange={e => setTitle(e.target.value)} />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-stone-400 uppercase mb-1">السعر (ج.م) *</label>
+              <label className="block text-xs font-bold text-stone-400 uppercase mb-1">السعر (د.ت) *</label>
               <input type="number" required className="w-full p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="220" value={price} onChange={e => setPrice(e.target.value)} />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-stone-400 uppercase mb-2">صورة الحجاب (رفع مباشر من جهازك) *</label>
+              <label className="block text-xs font-bold text-stone-400 uppercase mb-2">صورة المنتج (Cloudinary) *</label>
               <div className="flex items-center gap-4 border border-dashed border-stone-300 p-4 rounded-md bg-stone-50">
                 <input type="file" accept="image/*" required={!image} onChange={handleImageUpload} className="text-xs text-stone-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-stone-900 file:text-white hover:file:bg-stone-800 cursor-pointer" />
                 {imagePreview && <img src={imagePreview} alt="Preview" className="h-16 w-12 object-cover rounded border bg-white shadow-sm" />}
@@ -223,12 +230,12 @@ export default function AdminDashboard() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-stone-400 uppercase mb-1">وصف الحجاب (اختياري)</label>
-              <textarea rows={3} className="w-full p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="اكتبي تفاصيل إضافية للخامة والملمس هنا..." value={description} onChange={e => setDescription(e.target.value)} />
+              <label className="block text-xs font-bold text-stone-400 uppercase mb-1">وصف المنتج (اختياري)</label>
+              <textarea rows={3} className="w-full p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="أضف تفاصيل القماش والمقاس والقصّة..." value={description} onChange={e => setDescription(e.target.value)} />
             </div>
 
             <button type="submit" className="w-full bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold tracking-widest uppercase py-4 rounded-md transition shadow-sm">
-              حفظ ونشر السلعة بالمتجر
+              حفظ ونشر المنتج
             </button>
           </form>
         </div>
@@ -247,7 +254,7 @@ export default function AdminDashboard() {
                   <img src={product.image} alt={product.title} className="w-14 h-14 object-cover rounded-md border border-stone-200" />
                   <div>
                     <h3 className="font-medium text-stone-900 text-sm">{product.title}</h3>
-                    <p className="text-xs text-stone-500">{product.price} ج.م</p>
+                    <p className="text-xs text-stone-500">{product.price} د.ت</p>
                   </div>
                 </div>
                 <button onClick={() => handleDeleteProduct(product.id, product.title)} className="text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50 transition">
