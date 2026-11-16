@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { MessageCircle, CheckCircle2, Trash2, LogOut } from 'lucide-react';
+import { MessageCircle, CheckCircle2, Trash2, LogOut, Pencil, X } from 'lucide-react';
 import { Order, Product } from '../data';
 
 export default function AdminDashboard() {
@@ -24,6 +24,8 @@ export default function AdminDashboard() {
   const [image, setImage] = useState('');
   const [description, setDescription] = useState('');
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [isSavingProduct, setIsSavingProduct] = useState(false);
 
   const loadData = () => {
     fetch('/api/orders?limit=100').then(res => res.ok ? res.json() : { orders: [] }).then(data => setOrdersList(data.orders || []));
@@ -104,26 +106,57 @@ export default function AdminDashboard() {
     setIsLoggedIn(false);
   };
 
-  const handleCreateProduct = async (e: React.FormEvent) => {
+  const resetProductForm = () => {
+    setEditingProductId(null);
+    setTitle(''); setTitleAr(''); setPrice(''); setImage('');
+    setDescription(''); setDescriptionAr(''); setImagePreview(null);
+    setError('');
+  };
+
+  const handleEditProduct = (product: Product) => {
+    setEditingProductId(product.id);
+    setTitle(product.titleFr || product.title || '');
+    setTitleAr(product.titleAr || '');
+    setPrice(String(product.price ?? ''));
+    setImage(product.image || '');
+    setDescription(product.descriptionFr || product.description || '');
+    setDescriptionAr(product.descriptionAr || '');
+    setImagePreview(product.image || null);
+    setError('');
+    setActiveTab('products');
+  };
+
+  const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title || !price || !image) return alert('برجاء رفع صورة المنتج، وإدخال السعر بدقة!');
-
-    await fetch('/api/products', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        title,
-        price: parseFloat(price),
-        image,
-        available: true,
-        description,
-      }),
-    });
-
-    alert('تم نشر المنتج بنجاح في المتجر!');
-    setTitle(''); setTitleAr(''); setPrice(''); setImage(''); setDescription(''); setDescriptionAr(''); setImagePreview(null);
-    loadData();
-    router.refresh();
+    if (!title.trim() || !titleAr.trim() || !price || !image) {
+      setError('أدخل اسم المنتج باللغتين والسعر وارفع صورة المنتج.');
+      return;
+    }
+    setIsSavingProduct(true);
+    setError('');
+    try {
+      const response = await fetch(editingProductId ? '/api/products/' + editingProductId : '/api/products', {
+        method: editingProductId ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: title.trim(), titleFr: title.trim(), titleAr: titleAr.trim(),
+          price: Number(price), image, available: true,
+          description: description.trim(), descriptionFr: description.trim(),
+          descriptionAr: descriptionAr.trim(),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'تعذر حفظ المنتج.');
+      alert(editingProductId ? 'تم تحديث المنتج بنجاح!' : 'تم نشر المنتج بنجاح!');
+      resetProductForm();
+      setActiveTab('manage');
+      loadData();
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر حفظ المنتج.');
+    } finally {
+      setIsSavingProduct(false);
+    }
   };
 
   const handleDeleteProduct = async (id: string, title: string) => {
@@ -212,7 +245,8 @@ export default function AdminDashboard() {
 
       {activeTab === 'products' && (
         <div className="bg-white border border-stone-200/60 p-8 rounded-lg shadow-sm">
-          <form onSubmit={handleCreateProduct} className="space-y-6">\n            {error && <p className="text-sm text-red-600">{error}</p>}
+          <h2 className="text-lg font-medium mb-6">{editingProductId ? "تعديل المنتج وتغيير صورته" : "إضافة منتج جديد"}</h2>
+          <form onSubmit={handleSaveProduct} className="space-y-6">\n            {error && <p className="text-sm text-red-600">{error}</p>}
             <div>
               <label className="block text-xs font-bold text-stone-400 uppercase mb-1">Nom du produit (français) *</label>
               <input type="text" required className="w-full p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="مثال: قميص أكسفورد كلاسيكي" value={title} onChange={e => setTitle(e.target.value)} />
@@ -238,9 +272,12 @@ export default function AdminDashboard() {
               <textarea rows={3} className="w-full mt-3 p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="وصف المنتج بالعربية..." value={descriptionAr} onChange={e => setDescriptionAr(e.target.value)} />
             </div>
 
-            <button type="submit" className="w-full bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold tracking-widest uppercase py-4 rounded-md transition shadow-sm">
-              حفظ ونشر المنتج
-            </button>
+            <div className="flex gap-3">
+              <button type="submit" disabled={isSavingProduct} className="flex-1 bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold tracking-widest uppercase py-4 rounded-md transition shadow-sm disabled:opacity-50">
+                {isSavingProduct ? 'جارٍ الحفظ...' : editingProductId ? 'حفظ التعديلات' : 'حفظ ونشر المنتج'}
+              </button>
+              {editingProductId && <button type="button" onClick={resetProductForm} className="px-5 border border-stone-300 rounded-md text-sm flex items-center gap-2"><X size={15} /> إلغاء</button>}
+            </div>
           </form>
         </div>
       )}
@@ -261,9 +298,14 @@ export default function AdminDashboard() {
                     <p className="text-xs text-stone-500">{product.price} د.ت</p>
                   </div>
                 </div>
-                <button onClick={() => handleDeleteProduct(product.id, product.title)} className="text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50 transition">
-                  حذف
-                </button>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => handleEditProduct(product)} className="text-xs font-bold text-stone-700 border border-stone-300 px-3 py-1.5 rounded-full hover:bg-stone-50 transition flex items-center gap-1">
+                    <Pencil size={12} /> تعديل
+                  </button>
+                  <button onClick={() => handleDeleteProduct(product.id, product.title)} className="text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50 transition">
+                    حذف
+                  </button>
+                </div>
               </div>
             ))
           )}
