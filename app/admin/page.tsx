@@ -54,7 +54,7 @@ export default function AdminDashboard() {
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) return setError('الصورة يجب ألا تتجاوز 5 ميغابايت.');
+    if (file.size > 4 * 1024 * 1024) return setError('الصورة يجب ألا تتجاوز 4 ميغابايت.');
     const preview = URL.createObjectURL(file);
     setImagePreview(preview);
     setError('');
