@@ -33,7 +33,7 @@ export default function Storefront({ products }: { products: Product[] }) {
     <section id="categories" className="shell category-section">
       <div className="section-heading"><div><span className="eyebrow dark-eyebrow">THE EDIT</span><h2>{t.categories}</h2></div><span className="section-count">01 / 04</span></div>
       <div className="category-grid">{categories.map((cat, i) => <a href="#collection" className="category-card" key={cat.key}>
-        <Image src={cat.image} alt={t[cat.key]} fill sizes="(max-width: 700px) 50vw, 25vw" />
+        <Image src={cat.image} alt={t[cat.key]} fill unoptimized sizes="(max-width: 700px) 50vw, 25vw" />
         <span className="category-number">0{i+1}</span><span className="category-label">{t[cat.key]}<MoveUpRight size={17}/></span>
       </a>)}</div>
     </section>
