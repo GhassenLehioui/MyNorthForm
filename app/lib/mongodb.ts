@@ -1,24 +1,24 @@
 import { MongoClient, Db } from 'mongodb';
 
-const uri = process.env.MONGODB_URI as string;
-if (!uri) throw new Error('برجاء إضافة MONGODB_URI في ملف .env.local');
+const uri = process.env.MONGODB_URI;
+if (!uri) throw new Error('Please configure MONGODB_URI.');
 
-let clientPromise: Promise<MongoClient>;
+const options = {
+  maxPoolSize: Number(process.env.MONGODB_MAX_POOL_SIZE || 20),
+  minPoolSize: Number(process.env.MONGODB_MIN_POOL_SIZE || 0),
+  maxIdleTimeMS: 60000,
+  serverSelectionTimeoutMS: 10000,
+};
 
 declare global {
+  // eslint-disable-next-line no-var
   var _mongoClientPromise: Promise<MongoClient> | undefined;
 }
 
-if (process.env.NODE_ENV === 'development') {
-  if (!global._mongoClientPromise) {
-    const client = new MongoClient(uri);
-    global._mongoClientPromise = client.connect();
-  }
-  clientPromise = global._mongoClientPromise;
-} else {
-  const client = new MongoClient(uri);
-  clientPromise = client.connect();
-}
+const clientPromise: Promise<MongoClient> =
+  global._mongoClientPromise ?? new MongoClient(uri, options).connect();
+
+if (process.env.NODE_ENV !== 'production') global._mongoClientPromise = clientPromise;
 
 export async function getDb(): Promise<Db> {
   const client = await clientPromise;

@@ -1,39 +1,52 @@
-// src/app/data.ts
-// ⚠️ هذا الملف يُستعمل فقط من Server Components (زي app/page.tsx)
-// لا تستورديه أبداً في ملف فيه 'use client'
 import { getDb } from './lib/mongodb';
 
 export interface Product {
   id: string;
   title: string;
+  titleFr?: string;
+  titleAr?: string;
   price: number;
   image: string;
   available: boolean;
   description?: string;
+  descriptionFr?: string;
+  descriptionAr?: string;
+  category?: string;
+  sizes?: string[];
 }
 
 export interface Order {
   id: string;
   productId: string;
   productTitle: string;
-  quantity: number; // الكمية المطلوبة (تُحدَّد من العميل وقت الشراء)
+  quantity: number;
   customerName: string;
   customerPhone: string;
   customerCountry: string;
   customerCity: string;
-  status: 'pending' | 'confirmed'; // حالة الطلب: قيد الانتظار أو مؤكدة
+  status: 'pending' | 'confirmed';
   createdAt: string;
 }
 
-export async function getProducts(): Promise<Product[]> {
+export async function getProducts(options: { limit?: number; page?: number } = {}): Promise<Product[]> {
   const db = await getDb();
-  const docs = await db.collection('products').find().sort({ _id: -1 }).toArray();
-  return docs.map((doc: any) => ({
+  const limit = Math.min(Math.max(options.limit ?? 12, 1), 48);
+  const page = Math.max(options.page ?? 1, 1);
+  const docs = await db.collection('products').find({}, {
+    projection: { title: 1, titleFr: 1, titleAr: 1, price: 1, image: 1, available: 1, description: 1, descriptionFr: 1, descriptionAr: 1, category: 1, sizes: 1 },
+  }).sort({ _id: -1 }).skip((page - 1) * limit).limit(limit).toArray();
+  return docs.map((doc) => ({
     id: doc._id.toString(),
-    title: doc.title,
-    price: doc.price,
-    image: doc.image,
-    available: doc.available,
-    description: doc.description,
+    title: doc.title ?? '',
+    titleFr: doc.titleFr,
+    titleAr: doc.titleAr,
+    price: Number(doc.price ?? 0),
+    image: typeof doc.image === 'string' ? doc.image : '',
+    available: doc.available !== false,
+    description: doc.description ?? '',
+    descriptionFr: doc.descriptionFr,
+    descriptionAr: doc.descriptionAr,
+    category: doc.category,
+    sizes: Array.isArray(doc.sizes) ? doc.sizes : [],
   }));
 }

@@ -1,157 +1,73 @@
-// src/app/product/[id]/page.tsx
 'use client';
 
-import { useState, useEffect, use } from 'react';
-import { useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
+import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { ArrowLeft, ArrowUpRight } from 'lucide-react';
+import { useI18n } from '../../lib/i18n';
 import { Product } from '../../data';
-import { normalizeTunisianPhone } from '../../lib/phone';
 
 export default function ProductDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const router = useRouter();
+  const { locale, t, dir } = useI18n();
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
-
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [country] = useState('تونس');
   const [city, setCity] = useState('');
   const [quantity, setQuantity] = useState(1);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [size, setSize] = useState('M');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState(false);
 
   useEffect(() => {
-    fetch(`/api/products/${id}`)
-      .then(res => res.json())
-      .then(res => {
-        if (res) setProduct(res);
-        setLoading(false);
-      });
+    fetch(`/api/products/${id}`).then(r => r.ok ? r.json() : null).then(setProduct).finally(() => setLoading(false));
   }, [id]);
 
-  if (loading) return <div className="text-center py-32 text-stone-400 text-sm font-light">جاري تحميل تشكيلة خمار ملاك...</div>;
-  if (!product) return <div className="text-center py-32 text-stone-900 font-medium">المنتج المطلوب غير مدرج.</div>;
+  if (loading) return <div className="product-page shell">{t.loading}</div>;
+  if (!product) return <div className="product-page shell">Product not found.</div>;
 
-  const handleCheckout = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name || !phone || !city) return alert('الرجاء تعبئة كافة بيانات التوصيل!');
-    const normalizedPhone = normalizeTunisianPhone(phone);
-    if (!normalizedPhone) return alert('يرجى إدخال رقم هاتف تونسي صحيح )');
-    if (!quantity || quantity < 1) return alert('يجب اختيار كمية واحدة على الأقل!');
+  const title = locale === 'ar' ? product.titleAr || product.title : product.titleFr || product.title;
+  const description = locale === 'ar' ? product.descriptionAr || product.description : product.descriptionFr || product.description;
+  const sizes = product.sizes?.length ? product.sizes : ['S','M','L','XL','XXL'];
 
-    setIsSubmitting(true);
-    await fetch('/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        productId: product.id,
-        productTitle: product.title,
-        quantity,
-        customerName: name,
-        customerPhone: normalizedPhone,
-        customerCountry: country,
-        customerCity: city,
-      }),
-    });
+  async function checkout(event: React.FormEvent) {
+    event.preventDefault();
+    setSubmitting(true); setError('');
+    try {
+      const response = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        productId: product!.id, quantity, size, customerName: name, customerPhone: phone, customerCity: city,
+      }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Unable to place order.');
+      setSuccess(true);
+    } catch (e) { setError(e instanceof Error ? e.message : 'An error occurred.'); }
+    finally { setSubmitting(false); }
+  }
 
-    alert('تم استقبال طلبيتك بنجاح! يسعدنا التعامل معك وسيتواصل معك فريق الدعم قريباً.');
-    router.push('/');
-    router.refresh();
-  };
-
-  return (
-    <div className="container mx-auto py-16 px-6 max-w-5xl">
-      <Link href="/" className="inline-block text-xs font-medium tracking-widest text-stone-400 hover:text-stone-900 mb-10 transition">
-        ← العودة للمجموعة الكاملة
-      </Link>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-16 items-start">
-        <div className="overflow-hidden rounded-lg bg-stone-100 border border-stone-200/60">
-          <motion.img
-            src={product.image}
-            alt={product.title}
-            className="w-full h-[580px] object-cover"
-            whileHover={{ scale: 1.03 }}
-            transition={{ duration: 0.5 }}
-          />
-        </div>
-
-        <div className="space-y-8">
-          <div className="border-b border-stone-200/60 pb-5">
-            <h1 className="text-2xl font-light text-stone-900 tracking-wide mb-2">{product.title}</h1>
-            <span className="text-xl font-semibold text-stone-900">{product.price}dt</span>
-          </div>
-
-          <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400 mb-2">الوصف والمواصفات:</h3>
-            <p className="text-stone-600 font-light text-sm leading-relaxed">{product.description || 'حجاب أنيق من تشكيلة خمار ملاك الفاخرة.'}</p>
-          </div>
-
-          <div className="bg-white p-6 rounded-xl border border-stone-200/60 shadow-sm">
-            <h2 className="text-sm font-bold tracking-wider text-stone-900 uppercase mb-4">إتمام الطلب السريع (الدفع عند الاستلام)</h2>
-
-            {!product.available ? (
-              <div className="text-center p-4 bg-stone-100 text-stone-600 text-sm font-light rounded-md">المنتج غير متوفر في المخازن حالياً.</div>
-            ) : (
-              <form onSubmit={handleCheckout} className="space-y-4">
-                <div>
-                  <label className="block text-[11px] font-bold text-stone-400 mb-1">الاسم الكامل</label>
-                  <input type="text" required placeholder="name" className="w-full p-3 bg-white border border-stone-200 rounded-md focus:border-stone-900 outline-none text-sm transition" value={name} onChange={e => setName(e.target.value)} />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-stone-400 mb-1">tel: </label>
-                  <input type="tel" required inputMode="tel" placeholder="telephone" className="w-full p-3 bg-white border border-stone-200 rounded-md focus:border-stone-900 outline-none text-sm text-left transition" value={phone} onChange={e => setPhone(e.target.value)} />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-stone-400 mb-1"> </label>
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setQuantity(q => Math.max(1, q - 1))}
-                      className="w-9 h-9 flex items-center justify-center border border-stone-200 rounded-md text-stone-600 hover:bg-stone-50 transition"
-                    >
-                      −
-                    </button>
-                    <input
-                      type="number"
-                      min={1}
-                      required
-                      className="w-16 p-2 text-center border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm"
-                      value={quantity}
-                      onChange={e => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setQuantity(q => q + 1)}
-                      className="w-9 h-9 flex items-center justify-center border border-stone-200 rounded-md text-stone-600 hover:bg-stone-50 transition"
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[11px] font-bold text-stone-400 mb-1">الدولة</label>
-                    <input type="text" className="w-full p-3 border border-stone-200 rounded-md text-sm text-stone-500 bg-stone-100" value={country} readOnly />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-stone-400 mb-1">المحافظة / المدينة</label>
-                    <input type="text" required placeholder="تونس" className="w-full p-3 bg-white border border-stone-200 rounded-md focus:border-stone-900 outline-none text-sm transition" value={city} onChange={e => setCity(e.target.value)} />
-                  </div>
-                </div>
-
-                <button type="submit" disabled={isSubmitting} className="w-full mt-2 bg-stone-900 hover:bg-stone-800 text-white font-medium text-sm py-4 rounded-md tracking-widest shadow-sm transition-all duration-300">
-                  {isSubmitting ? 'جاري إرسال الطلبية...' : 'تأكيد الطلب  '}
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
+  return <main className="product-page shell" dir={dir}>
+    <Link href="/" className="back-link inline-flex items-center gap-2"><ArrowLeft size={15}/>{t.home}</Link>
+    <div className="product-layout mt-8">
+      <div className="product-detail-image">{product.image ? <img src={product.image} alt={title} className="w-full h-full object-cover"/> : <div className="image-placeholder">N/F</div>}</div>
+      <div className="product-copy">
+        <span className="eyebrow dark-eyebrow">NORTHFORM / COLLECTION</span>
+        <h1>{title}</h1>
+        <div className="product-price">{product.price} <small>{t.currency}</small></div>
+        <h3 className="text-xs uppercase tracking-widest">{t.description}</h3>
+        <p>{description}</p>
+        <h3 className="text-xs uppercase tracking-widest mt-8">{t.sizes}</h3>
+        <div className="size-list">{sizes.map(s => <button type="button" key={s} onClick={() => setSize(s)} className="size-chip" style={{background:size===s?'#20251f':'transparent',color:size===s?'white':'inherit'}}>{s}</button>)}</div>
+        {!product.available ? <p>{t.unavailable}</p> : success ? <div className="border border-green-700 p-5 mt-8">✓ {locale === 'ar' ? 'تم تسجيل طلبك بنجاح. سنتواصل معك قريباً.' : 'Commande reçue. Nous vous contacterons bientôt.'}</div> :
+        <form className="order-form" onSubmit={checkout}>
+          <h3 className="text-xs uppercase tracking-widest">{t.order}</h3>
+          <input required value={name} onChange={e=>setName(e.target.value)} placeholder={t.name}/>
+          <input required value={phone} onChange={e=>setPhone(e.target.value)} placeholder={t.phone} inputMode="tel"/>
+          <input required value={city} onChange={e=>setCity(e.target.value)} placeholder={t.city}/>
+          <div className="flex items-center justify-between"><label>{t.quantity}</label><div className="flex items-center gap-4"><button type="button" onClick={()=>setQuantity(q=>Math.max(1,q-1))}>−</button><span>{quantity}</span><button type="button" onClick={()=>setQuantity(q=>Math.min(10,q+1))}>+</button></div></div>
+          {error && <p role="alert" className="text-red-700">{error}</p>}
+          <button disabled={submitting} type="submit">{submitting ? t.loading : t.placeOrder}<ArrowUpRight className="inline ms-2" size={15}/></button>
+        </form>}
       </div>
     </div>
-  );
+  </main>;
 }
