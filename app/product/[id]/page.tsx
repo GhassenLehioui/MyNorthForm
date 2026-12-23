@@ -15,7 +15,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const [phone, setPhone] = useState('');
   const [city, setCity] = useState('');
   const [quantity, setQuantity] = useState(1);
-  const [size, setSize] = useState('M');
+  const [size, setSize] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
@@ -33,6 +33,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
   async function checkout(event: React.FormEvent) {
     event.preventDefault();
+    if (!size) return setError(locale === 'ar' ? 'اختر المقاس.' : 'Choisissez une taille.');
     setSubmitting(true); setError('');
     try {
       const response = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
@@ -56,7 +57,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         <h3 className="text-xs uppercase tracking-widest">{t.description}</h3>
         <p>{description}</p>
         <h3 className="text-xs uppercase tracking-widest mt-8">{t.sizes}</h3>
-        <div className="size-list">{sizes.map(s => <button type="button" key={s} onClick={() => setSize(s)} className="size-chip" style={{background:size===s?'#20251f':'transparent',color:size===s?'white':'inherit'}}>{s}</button>)}</div>
+        <div className="size-list">{sizes.map(s => <button type="button" key={s} aria-pressed={size===s} onClick={() => { setSize(s); setError(''); }} className="size-chip" style={{background:size===s?'#20251f':'transparent',color:size===s?'white':'inherit'}}>{s}</button>)}</div>
         {!product.available ? <p>{t.unavailable}</p> : success ? <div className="border border-green-700 p-5 mt-8">✓ {locale === 'ar' ? 'تم تسجيل طلبك بنجاح. سنتواصل معك قريباً.' : 'Commande reçue. Nous vous contacterons bientôt.'}</div> :
         <form className="order-form" onSubmit={checkout}>
           <h3 className="text-xs uppercase tracking-widest">{t.order}</h3>

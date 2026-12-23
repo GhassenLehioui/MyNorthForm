@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/app/lib/mongodb';
-import { sendTelegramMessage } from '@/app/lib/telegram';
+import { isRateLimited } from '@/app/lib/rate-limit';
 import { normalizeTunisianPhone } from '@/app/lib/phone';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/app/lib/auth';
 
@@ -24,7 +24,7 @@ export async function GET(request: Request) {
   ]);
   const orders = docs.map(doc => ({
     id: doc._id.toString(), productId: doc.productId, productTitle: doc.productTitle,
-    quantity: doc.quantity || 1, customerName: doc.customerName, customerPhone: doc.customerPhone,
+    quantity: doc.quantity || 1, size: doc.size || '', productPrice: doc.productPrice, customerName: doc.customerName, customerPhone: doc.customerPhone,
     customerCountry: doc.customerCountry, customerCity: doc.customerCity,
     status: doc.status || 'pending', createdAt: doc.createdAt,
   }));
@@ -32,8 +32,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (await isRateLimited(request, 'order', 5, 600)) return NextResponse.json({ error: 'Too many orders. Please try again later.' }, { status: 429 });
   let data: Record<string, unknown>;
-  try { data = await request.json(); } catch { return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 }); }
+  try { data = await request.json(); if (!data) throw new Error(); } catch { return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 }); }
   const customerPhone = typeof data.customerPhone === 'string' ? normalizeTunisianPhone(data.customerPhone) : null;
   const customerName = typeof data.customerName === 'string' ? data.customerName.trim().slice(0, 100) : '';
   const customerCity = typeof data.customerCity === 'string' ? data.customerCity.trim().slice(0, 100) : '';
@@ -57,7 +58,5 @@ export async function POST(request: Request) {
     status: 'pending', createdAt: new Date().toISOString(),
   };
   const result = await db.collection('orders').insertOne(orderDoc);
-  // The order is durable before notification. Notification failure never loses the order.
-  await sendTelegramMessage(`🛒 New NORTHFORM order\nProduct: ${orderDoc.productTitle}\nSize: ${requestedSize}\nQuantity: ${quantity}\nCustomer: ${customerName}\nPhone: ${customerPhone}\nCity: ${customerCity}`).catch(err => console.error('Telegram notification failed', err));
   return NextResponse.json({ success: true, orderId: result.insertedId.toString() }, { status: 201 });
 }

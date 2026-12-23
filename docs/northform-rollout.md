@@ -11,7 +11,7 @@
 - Added an optional migration script for product names, descriptions, categories and sizes. It preserves existing image fields and never touches orders.
 
 ## Required Vercel environment variables
-Keep the existing `MONGODB_URI`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`, `TELEGRAM_BOT_TOKEN`, and `TELEGRAM_CHAT_ID`.
+Keep the existing `MONGODB_URI`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`.
 Add:
 - `CLOUDINARY_CLOUD_NAME`
 - `CLOUDINARY_API_KEY`
@@ -37,7 +37,6 @@ Only run this if you want to replace existing product names/descriptions/categor
 The script assigns the six catalog templates cyclically to existing products. Review the generated product names before running it if your catalog contains more than six distinct products.
 
 ## Important remaining production work
-- Add a durable queue (e.g. Vercel Workflow/Queue) for Telegram notifications. The current checkout awaits Telegram after the order has been saved, so notification slowness can still increase checkout latency.
 - Add rate limiting and CAPTCHA/bot protection to public checkout.
 - Add pagination controls to the admin orders/products screens; the API already supports pagination.
 - Run a production build and a load test against the actual MongoDB Atlas tier and Vercel plan before estimating concurrent-user capacity.

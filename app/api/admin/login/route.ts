@@ -1,10 +1,15 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { isRateLimited } from '@/app/lib/rate-limit';
 import { createSessionToken, verifySessionToken, SESSION_COOKIE_NAME, SESSION_MAX_AGE } from '@/app/lib/auth';
 
 // تسجيل الدخول: التحقق من كلمة المرور وإصدار جلسة موقّعة
 export async function POST(request: Request) {
-  const { password } = await request.json();
+  if (await isRateLimited(request, 'login', 5, 900)) {
+    return NextResponse.json({ error: 'Too many attempts. Try again in 15 minutes.' }, { status: 429 });
+  }
+  const body = await request.json().catch(() => null);
+  const password = body?.password;
 
   const adminPassword = process.env.ADMIN_PASSWORD;
   const sessionSecret = process.env.ADMIN_SESSION_SECRET;

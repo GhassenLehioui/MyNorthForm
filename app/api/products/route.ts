@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { getDb } from '@/app/lib/mongodb';
 import { cookies } from 'next/headers';
 import { verifySessionToken, SESSION_COOKIE_NAME } from '@/app/lib/auth';
@@ -26,7 +27,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   if (!await isAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const data = await request.json();
+  const data = await request.json().catch(() => null);
+  if (!data) return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 });
   if (typeof data.title !== 'string' || data.title.trim().length < 2 || !Number.isFinite(Number(data.price)) || Number(data.price) < 0 || typeof data.image !== 'string' || !/^https:\/\//.test(data.image)) {
     return NextResponse.json({ error: 'Invalid product data. A hosted HTTPS image URL is required.' }, { status: 400 });
   }
@@ -40,5 +42,6 @@ export async function POST(request: Request) {
     createdAt: new Date(),
   };
   const result = await db.collection('products').insertOne(productDoc);
+  revalidatePath('/');
   return NextResponse.json({ ...productDoc, id: result.insertedId.toString() }, { status: 201 });
 }

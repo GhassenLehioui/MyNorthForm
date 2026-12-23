@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { getDb } from '@/app/lib/mongodb';
 import { ObjectId } from 'mongodb';
 import { cookies } from 'next/headers';
@@ -16,7 +17,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const db = await getDb();
   const doc = await db.collection('products').findOne({ _id: new ObjectId(id) });
   if (!doc) return NextResponse.json(null, { status: 404 });
-  return NextResponse.json({ id: doc._id.toString(), title: doc.title, titleFr: doc.titleFr, titleAr: doc.titleAr, price: doc.price, image: doc.image, available: doc.available, description: doc.description, descriptionFr: doc.descriptionFr, descriptionAr: doc.descriptionAr, sizes: doc.sizes || [] }, { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } });
+  return NextResponse.json({ id: doc._id.toString(), title: doc.title, titleFr: doc.titleFr, titleAr: doc.titleAr, price: doc.price, category: doc.category, image: doc.image, available: doc.available, description: doc.description, descriptionFr: doc.descriptionFr, descriptionAr: doc.descriptionAr, sizes: doc.sizes || [] }, { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } });
 }
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -47,9 +48,13 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     { $set: {
       title: titleFr, titleFr, titleAr, price, image,
       description: descriptionFr, descriptionFr, descriptionAr,
+      ...(typeof data.category === 'string' && { category: data.category }),
+      ...(typeof data.available === 'boolean' && { available: data.available }),
+      ...(Array.isArray(data.sizes) && { sizes: data.sizes.filter((s: unknown) => typeof s === 'string').slice(0, 8) }),
     } },
   );
   if (!result.matchedCount) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+  revalidatePath('/');
   return NextResponse.json({ success: true });
 }
 
@@ -59,5 +64,6 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   if (!ObjectId.isValid(id)) return NextResponse.json({ error: 'Invalid product id' }, { status: 400 });
   const db = await getDb();
   await db.collection('products').deleteOne({ _id: new ObjectId(id) });
+  revalidatePath('/');
   return NextResponse.json({ success: true });
 }

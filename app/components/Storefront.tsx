@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { useState } from 'react';
 import { ArrowDown, ArrowUpRight, MoveUpRight } from 'lucide-react';
 import { Product } from '../data';
 import { useI18n } from '../lib/i18n';
@@ -13,7 +14,22 @@ const categories = [
   { key: 'formal', image: 'https://images.unsplash.com/photo-1617137968427-85924c800a22?auto=format&fit=crop&w=900&q=85' },
 ] as const;
 
-export default function Storefront({ products }: { products: Product[] }) {
+export default function Storefront({ products: initial }: { products: Product[] }) {
+  const [products, setProducts] = useState(initial);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(initial.length === 12);
+  const [loadingMore, setLoadingMore] = useState(false);
+  async function loadMore() {
+    setLoadingMore(true);
+    try {
+      const res = await fetch(`/api/products?limit=12&page=${page + 1}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      setProducts(list => [...list, ...data.products.filter((p: Product) => !list.some(x => x.id === p.id))]);
+      setPage(page + 1);
+      setHasMore(data.hasMore);
+    } finally { setLoadingMore(false); }
+  }
   const { locale, t } = useI18n();
   const titleFor = (p: Product) => locale === 'ar' ? (p.titleAr || p.title) : (p.titleFr || p.title);
   const descriptionFor = (p: Product) => locale === 'ar' ? (p.descriptionAr || p.description || '') : (p.descriptionFr || p.description || '');
@@ -43,11 +59,12 @@ export default function Storefront({ products }: { products: Product[] }) {
         {products.length ? <div className="product-grid">{products.map((p, i) => <Link href={`/product/${p.id}`} className="product-card" key={p.id}>
           <div className="product-photo">{p.image ? <Image src={p.image} alt={titleFor(p)} fill sizes="(max-width: 700px) 50vw, 25vw" unoptimized /> : <div className="image-placeholder">N/F</div>}
             {!p.available && <span className="sold-out">{t.unavailable}</span>}
-            <span className="product-number">0{i+1}</span>
+            <span className="product-number">{String(i+1).padStart(2,'0')}</span>
           </div>
           <div className="product-info"><div><h3>{titleFor(p)}</h3><p>{descriptionFor(p).slice(0,68)}</p></div><strong>{p.price} <small>{t.currency}</small></strong></div>
           <span className="product-cta">{t.add}<ArrowUpRight size={15}/></span>
         </Link>)}</div> : <div className="empty-state">{t.empty}</div>}
+        {hasMore && <button type="button" onClick={loadMore} disabled={loadingMore} className="primary-button mt-10 border-0">{loadingMore ? t.loading : locale === 'ar' ? 'عرض المزيد' : 'Voir plus'}</button>}
       </div>
     </section>
   </>;
