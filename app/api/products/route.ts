@@ -14,10 +14,12 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const limit = Math.min(Math.max(Number(searchParams.get('limit') || 12), 1), 48);
   const page = Math.max(Number(searchParams.get('page') || 1), 1);
+  const category = searchParams.get('category');
+  const filter = category ? { category } : {};
   const db = await getDb();
   const [docs, total] = await Promise.all([
-    db.collection('products').find({}, { projection: { title: 1, titleFr: 1, titleAr: 1, price: 1, image: 1, available: 1, description: 1, descriptionFr: 1, descriptionAr: 1, category: 1, sizes: 1 } }).sort({ _id: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
-    db.collection('products').countDocuments(),
+    db.collection('products').find(filter, { projection: { title: 1, titleFr: 1, titleAr: 1, price: 1, image: 1, available: 1, description: 1, descriptionFr: 1, descriptionAr: 1, category: 1, sizes: 1 } }).sort({ _id: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
+    db.collection('products').countDocuments(filter),
   ]);
   return NextResponse.json({
     products: docs.map((doc) => ({ id: doc._id.toString(), ...doc, _id: undefined })),

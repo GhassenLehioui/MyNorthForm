@@ -55,8 +55,18 @@ export async function POST(request: Request) {
     productId: product._id.toString(), productTitle: product.titleFr || product.title,
     productPrice: Number(product.price), quantity, size: requestedSize,
     customerName, customerPhone, customerCountry: 'Tunisia', customerCity,
+    ...(typeof data.requestId === 'string' && { requestId: data.requestId.slice(0, 64) }),
     status: 'pending', createdAt: new Date().toISOString(),
   };
-  const result = await db.collection('orders').insertOne(orderDoc);
-  return NextResponse.json({ success: true, orderId: result.insertedId.toString() }, { status: 201 });
+  const orders = db.collection('orders');
+  // A resent or double-clicked form carries the same requestId and must not create a second order.
+  await orders.createIndex({ requestId: 1 }, { unique: true, partialFilterExpression: { requestId: { $type: 'string' } } });
+  try {
+    const result = await orders.insertOne(orderDoc);
+    return NextResponse.json({ success: true, orderId: result.insertedId.toString() }, { status: 201 });
+  } catch (err) {
+    if ((err as { code?: number }).code !== 11000) throw err;
+    const existing = await orders.findOne({ requestId: orderDoc.requestId });
+    return NextResponse.json({ success: true, orderId: existing?._id.toString() });
+  }
 }

@@ -7,10 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "migrate:products": "node scripts/migrate-products-to-northform.mjs"
   },
   "dependencies": {
-    "framer-motion": "^12.42.2",
     "lucide-react": "^1.23.0",
     "mongodb": "^7.4.0",
     "next": "^15.5.20",
