@@ -26,33 +26,32 @@ export default function AdminDashboard() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [isSavingProduct, setIsSavingProduct] = useState(false);
+  const [category, setCategory] = useState('casual');
+  const [sizes, setSizes] = useState('S, M, L, XL, XXL');
+  const [available, setAvailable] = useState(true);
 
   const loadData = () => {
-    fetch('/api/orders?limit=100').then(res => res.ok ? res.json() : { orders: [] }).then(data => setOrdersList(data.orders || []));
-    fetch('/api/products?limit=48').then(res => res.ok ? res.json() : { products: [] }).then(data => setProductsList(data.products || []));
+    fetch('/api/orders?limit=100').then(res => {
+      if (res.status === 401) setIsLoggedIn(false);
+      return res.ok ? res.json() : null;
+    }).then(data => { if (data) setOrdersList(data.orders || []); });
+    fetch(`/api/products?limit=48&t=${Date.now()}`).then(res => res.ok ? res.json() : { products: [] }).then(data => setProductsList(data.products || []));
   };
 
   // التحقق من وجود جلسة سارية بالفعل (مثلاً بعد تحديث الصفحة)
   useEffect(() => {
-    console.log('🔍 Checking session...');
     fetch('/api/admin/login')
-      .then(res => {
-        console.log('✅ Session check response:', res.status);
-        return res.json();
-      })
-      .then(data => {
-        console.log('📦 Session data:', data);
-        setIsLoggedIn(!!data.loggedIn);
-        setCheckingSession(false);
-      })
-      .catch(err => {
-        console.error('❌ Session check error:', err);
-        setCheckingSession(false);
-      });
+      .then(res => res.json())
+      .then(data => setIsLoggedIn(!!data.loggedIn))
+      .catch(() => {})
+      .finally(() => setCheckingSession(false));
   }, []);
 
   useEffect(() => {
-    if (isLoggedIn) loadData();
+    if (!isLoggedIn) return;
+    loadData();
+    const timer = setInterval(loadData, 30000); // picks up new orders
+    return () => clearInterval(timer);
   }, [isLoggedIn]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -110,6 +109,7 @@ export default function AdminDashboard() {
     setEditingProductId(null);
     setTitle(''); setTitleAr(''); setPrice(''); setImage('');
     setDescription(''); setDescriptionAr(''); setImagePreview(null);
+    setCategory('casual'); setSizes('S, M, L, XL, XXL'); setAvailable(true);
     setError('');
   };
 
@@ -122,6 +122,9 @@ export default function AdminDashboard() {
     setDescription(product.descriptionFr || product.description || '');
     setDescriptionAr(product.descriptionAr || '');
     setImagePreview(product.image || null);
+    setCategory(product.category || 'casual');
+    setSizes((product.sizes || []).join(', '));
+    setAvailable(product.available !== false);
     setError('');
     setActiveTab('products');
   };
@@ -140,7 +143,8 @@ export default function AdminDashboard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: title.trim(), titleFr: title.trim(), titleAr: titleAr.trim(),
-          price: Number(price), image, available: true,
+          price: Number(price), image, available, category,
+          sizes: sizes.split(',').map(s => s.trim()).filter(Boolean),
           description: description.trim(), descriptionFr: description.trim(),
           descriptionAr: descriptionAr.trim(),
         }),
@@ -159,38 +163,25 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleDeleteProduct = async (id: string, title: string) => {
-    if (!confirm(`متأكدة انك عايزة تمسحي "${title}" نهائياً؟`)) return;
-    await fetch(`/api/products/${id}`, { method: 'DELETE' });
+  const runAction = async (url: string, method: 'PATCH' | 'DELETE') => {
+    const res = await fetch(url, { method }).catch(() => null);
+    if (res?.status === 401) return setIsLoggedIn(false);
+    if (!res?.ok) return alert('تعذر تنفيذ العملية. حاول مرة أخرى.');
     loadData();
     router.refresh();
   };
 
-  const handleConfirmOrder = async (id: string) => {
-    await fetch(`/api/orders/${id}`, { method: 'PATCH' });
-    loadData();
+  const handleDeleteProduct = async (id: string, title: string) => {
+    if (confirm(`هل تريد حذف "${title}" نهائياً؟`)) await runAction(`/api/products/${id}`, 'DELETE');
   };
+
+  const handleConfirmOrder = (id: string) => runAction(`/api/orders/${id}`, 'PATCH');
 
   const handleDeleteOrder = async (id: string) => {
-    if (!confirm('متأكدة انك عايزة تمسحي الطلبية دي نهائياً؟')) return;
-    await fetch(`/api/orders/${id}`, { method: 'DELETE' });
-    loadData();
+    if (confirm('هل تريد حذف هذه الطلبية نهائياً؟')) await runAction(`/api/orders/${id}`, 'DELETE');
   };
 
-  const getWhatsappLink = (phone: string, country: string) => {
-    if (country === 'تونس' || country === 'Tunisia') {
-      const digits = phone.replace(/\D/g, '');
-      const nationalNumber =
-        digits.startsWith('00216') && digits.length === 13
-          ? digits.slice(5)
-          : digits.startsWith('216') && digits.length === 11
-            ? digits.slice(3)
-            : digits;
-      return `https://wa.me/216${nationalNumber}`;
-    }
-
-    return `https://wa.me/20${phone.replace(/^0/, '')}`;
-  };
+  const getWhatsappLink = (phone: string) => `https://wa.me/216${phone.replace(/\D/g, '').slice(-8)}`;
 
   if (checkingSession) {
     return <div className="text-center py-32 text-stone-400 text-sm font-light">جاري التحقق من الجلسة...</div>;
@@ -273,6 +264,14 @@ export default function AdminDashboard() {
               <textarea rows={3} className="w-full mt-3 p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="وصف المنتج بالعربية..." value={descriptionAr} onChange={e => setDescriptionAr(e.target.value)} />
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+              <select aria-label="Catégorie" value={category} onChange={e => setCategory(e.target.value)} className="p-3 border border-stone-200 rounded-md">
+                <option value="shirts">Chemises</option><option value="casual">Casual</option><option value="streetwear">Streetwear</option><option value="formal">Élégance</option>
+              </select>
+              <input aria-label="Tailles" placeholder="S, M, L" value={sizes} onChange={e => setSizes(e.target.value)} className="p-3 border border-stone-200 rounded-md" />
+              <label className="flex items-center gap-2"><input type="checkbox" checked={available} onChange={e => setAvailable(e.target.checked)} /> متوفر</label>
+            </div>
+
             <div className="flex gap-3">
               <button type="submit" disabled={isSavingProduct} className="flex-1 bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold tracking-widest uppercase py-4 rounded-md transition shadow-sm disabled:opacity-50">
                 {isSavingProduct ? 'جارٍ الحفظ...' : editingProductId ? 'حفظ التعديلات' : 'حفظ ونشر المنتج'}
@@ -334,13 +333,15 @@ export default function AdminDashboard() {
                       <p className="text-sm text-stone-500 font-light">
                         المنتج المحجوز: <span className="font-normal text-stone-800">{order.productTitle}</span>
                         {' '}× <span className="font-semibold text-stone-900">{order.quantity}</span>
+                        {order.size && <> · المقاس: <b>{order.size}</b></>}
+                        {order.productPrice != null && <> · المجموع: <b>{order.productPrice * order.quantity} د.ت</b></>}
                       </p>
                       <p className="text-[11px] text-stone-400 font-light">تاريخ تلقي الطلب المباشر: {order.createdAt}</p>
                     </div>
 
                     <div className="flex flex-col md:items-end gap-3">
                       <div className="bg-stone-50 p-4 rounded-md border border-stone-100 text-xs text-stone-600 min-w-[220px] space-y-1.5">
-                        <a href={getWhatsappLink(order.customerPhone, order.customerCountry)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-green-700 font-bold hover:underline">
+                        <a href={getWhatsappLink(order.customerPhone)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-green-700 font-bold hover:underline">
                           <MessageCircle size={14} /> {order.customerPhone}
                         </a>
                         <div>📍 العنوان المسجل: <span className="text-stone-900 font-normal">{order.customerCity}، {order.customerCountry}</span></div>
@@ -380,12 +381,14 @@ export default function AdminDashboard() {
                       <p className="text-sm text-stone-500 font-light">
                         المنتج المحجوز: <span className="font-normal text-stone-800">{order.productTitle}</span>
                         {' '}× <span className="font-semibold text-stone-900">{order.quantity}</span>
+                        {order.size && <> · المقاس: <b>{order.size}</b></>}
+                        {order.productPrice != null && <> · المجموع: <b>{order.productPrice * order.quantity} د.ت</b></>}
                       </p>
                       <p className="text-[11px] text-stone-400 font-light">تاريخ تلقي الطلب المباشر: {order.createdAt}</p>
                     </div>
 
                     <div className="flex flex-col md:items-end gap-3">
-                      <a href={getWhatsappLink(order.customerPhone, order.customerCountry)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-green-700 font-bold text-xs hover:underline">
+                      <a href={getWhatsappLink(order.customerPhone)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-green-700 font-bold text-xs hover:underline">
                         <MessageCircle size={14} /> {order.customerPhone}
                       </a>
                       <button onClick={() => handleDeleteOrder(order.id)} className="flex items-center gap-1.5 text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50 transition">

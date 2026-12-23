@@ -2,6 +2,7 @@
 
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
+import SmartImage from '../../components/SmartImage';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { useI18n } from '../../lib/i18n';
 import { Product } from '../../data';
@@ -15,10 +16,11 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const [phone, setPhone] = useState('');
   const [city, setCity] = useState('');
   const [quantity, setQuantity] = useState(1);
-  const [size, setSize] = useState('M');
+  const [size, setSize] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [requestId] = useState(() => `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
   useEffect(() => {
     fetch(`/api/products/${id}`).then(r => r.ok ? r.json() : null).then(setProduct).finally(() => setLoading(false));
@@ -33,10 +35,11 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
   async function checkout(event: React.FormEvent) {
     event.preventDefault();
+    if (!size) return setError(locale === 'ar' ? 'اختر المقاس.' : 'Choisissez une taille.');
     setSubmitting(true); setError('');
     try {
       const response = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-        productId: product!.id, quantity, size, customerName: name, customerPhone: phone, customerCity: city,
+        requestId, productId: product!.id, quantity, size, customerName: name, customerPhone: phone, customerCity: city,
       }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to place order.');
@@ -48,7 +51,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   return <main className="product-page shell" dir={dir}>
     <Link href="/" className="back-link inline-flex items-center gap-2"><ArrowLeft size={15}/>{t.home}</Link>
     <div className="product-layout mt-8">
-      <div className="product-detail-image">{product.image ? <img src={product.image} alt={title} className="w-full h-full object-cover"/> : <div className="image-placeholder">N/F</div>}</div>
+      <div className="product-detail-image">{product.image ? <SmartImage src={product.image} alt={title} fill priority sizes="(max-width: 800px) 100vw, 55vw" /> : <div className="image-placeholder">N/F</div>}</div>
       <div className="product-copy">
         <span className="eyebrow dark-eyebrow">NORTHFORM / COLLECTION</span>
         <h1>{title}</h1>
@@ -56,14 +59,14 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         <h3 className="text-xs uppercase tracking-widest">{t.description}</h3>
         <p>{description}</p>
         <h3 className="text-xs uppercase tracking-widest mt-8">{t.sizes}</h3>
-        <div className="size-list">{sizes.map(s => <button type="button" key={s} onClick={() => setSize(s)} className="size-chip" style={{background:size===s?'#20251f':'transparent',color:size===s?'white':'inherit'}}>{s}</button>)}</div>
+        <div className="size-list">{sizes.map(s => <button type="button" key={s} aria-pressed={size===s} onClick={() => { setSize(s); setError(''); }} className="size-chip" style={{background:size===s?'#20251f':'transparent',color:size===s?'white':'inherit'}}>{s}</button>)}</div>
         {!product.available ? <p>{t.unavailable}</p> : success ? <div className="border border-green-700 p-5 mt-8">✓ {locale === 'ar' ? 'تم تسجيل طلبك بنجاح. سنتواصل معك قريباً.' : 'Commande reçue. Nous vous contacterons bientôt.'}</div> :
         <form className="order-form" onSubmit={checkout}>
           <h3 className="text-xs uppercase tracking-widest">{t.order}</h3>
-          <input required value={name} onChange={e=>setName(e.target.value)} placeholder={t.name}/>
-          <input required value={phone} onChange={e=>setPhone(e.target.value)} placeholder={t.phone} inputMode="tel"/>
-          <input required value={city} onChange={e=>setCity(e.target.value)} placeholder={t.city}/>
-          <div className="flex items-center justify-between"><label>{t.quantity}</label><div className="flex items-center gap-4"><button type="button" onClick={()=>setQuantity(q=>Math.max(1,q-1))}>−</button><span>{quantity}</span><button type="button" onClick={()=>setQuantity(q=>Math.min(10,q+1))}>+</button></div></div>
+          <input required value={name} onChange={e=>setName(e.target.value)} placeholder={t.name} aria-label={t.name} autoComplete="name"/>
+          <input required value={phone} onChange={e=>setPhone(e.target.value)} placeholder={t.phone} aria-label={t.phone} autoComplete="tel" inputMode="tel"/>
+          <input required value={city} onChange={e=>setCity(e.target.value)} placeholder={t.city} aria-label={t.city} autoComplete="address-level2"/>
+          <div className="flex items-center justify-between"><label>{t.quantity}</label><div className="flex items-center gap-4"><button type="button" aria-label="-1" onClick={()=>setQuantity(q=>Math.max(1,q-1))}>−</button><span>{quantity}</span><button type="button" aria-label="+1" onClick={()=>setQuantity(q=>Math.min(10,q+1))}>+</button></div></div>
           {error && <p role="alert" className="text-red-700">{error}</p>}
           <button disabled={submitting} type="submit">{submitting ? t.loading : t.placeOrder}<ArrowUpRight className="inline ms-2" size={15}/></button>
         </form>}

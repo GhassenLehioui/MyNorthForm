@@ -20,6 +20,8 @@ export interface Order {
   productId: string;
   productTitle: string;
   quantity: number;
+  size?: string;
+  productPrice?: number;
   customerName: string;
   customerPhone: string;
   customerCountry: string;
