@@ -5,9 +5,12 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { MessageCircle, CheckCircle2, Trash2, LogOut, Pencil, X } from 'lucide-react';
 import { Order, Product } from '../data';
+import { useI18n } from '../lib/i18n';
 
 export default function AdminDashboard() {
   const router = useRouter();
+  const { locale, dir } = useI18n();
+  const tr = (ar: string, fr: string) => locale === 'ar' ? ar : fr;
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const [password, setPassword] = useState('');
@@ -92,7 +95,7 @@ export default function AdminDashboard() {
         setIsLoggedIn(true);
         setPassword('');
       } else {
-        setError(data.error || 'حدث خطأ أثناء تسجيل الدخول.');
+        setError(data.error || 'حدث خطأ أثناء {tr('تسجيل الدخول', 'Connexion')}.');
       }
     } catch {
       setError('تعذر الاتصال بالسيرفر، حاولي مرة أخرى.');
@@ -201,10 +204,10 @@ export default function AdminDashboard() {
   if (!isLoggedIn) {
     return (
       <div className="max-w-md mx-auto mt-28 p-8 bg-white border border-stone-200 rounded-lg shadow-sm">
-        <h2 className="text-xl font-light tracking-widest text-center mb-8 text-stone-950">NORTHFORM — إدارة المتجر</h2>
+        <h2 className="text-xl font-light tracking-widest text-center mb-8 text-stone-950">NORTHFORM — {tr('إدارة المتجر', 'Administration du magasin')}</h2>
         <form onSubmit={handleLogin} className="space-y-5">
           <div>
-            <label className="block text-[11px] font-bold text-stone-400 uppercase mb-2">كلمة المرور الإدارية</label>
+            <label className="block text-[11px] font-bold text-stone-400 uppercase mb-2">{tr('كلمة المرور الإدارية', 'Mot de passe administrateur')}</label>
             <input
               type="password"
               className="w-full p-3 border border-stone-200 rounded-md focus:border-stone-900 outline-none text-center text-sm tracking-widest"
@@ -223,21 +226,16 @@ export default function AdminDashboard() {
     );
   }
 
-  const pendingOrders = ordersList.filter(o => o.status !== 'confirmed');
-  const confirmedOrders = ordersList.filter(o => o.status === 'confirmed');
 
   return (
-    <div className="max-w-4xl mx-auto mt-12 p-6">
+    <div dir={dir} className="max-w-4xl mx-auto mt-12 p-6">
       <div className="flex items-center justify-between border-b border-stone-200/60 mb-10 gap-6 text-sm">
         <div className="flex gap-6">
           <button onClick={() => setActiveTab('products')} className={`pb-3 font-medium tracking-wide border-b transition-all ${activeTab === 'products' ? 'border-stone-900 text-stone-900 font-semibold' : 'border-transparent text-stone-400'}`}>
-            إضافة منتج
+            {tr('إضافة منتج', 'Ajouter un produit')}
           </button>
           <button onClick={() => setActiveTab('manage')} className={`pb-3 font-medium tracking-wide border-b transition-all ${activeTab === 'manage' ? 'border-stone-900 text-stone-900 font-semibold' : 'border-transparent text-stone-400'}`}>
-            إدارة المنتجات ({productsList.length})
-          </button>
-          <button onClick={() => setActiveTab('orders')} className={`pb-3 font-medium tracking-wide border-b transition-all ${activeTab === 'orders' ? 'border-stone-900 text-stone-900 font-semibold' : 'border-transparent text-stone-400'}`}>
-            الطلبيات ({pendingOrders.length} قيد الانتظار)
+            {tr('إدارة المنتجات', 'Gérer les produits')} ({productsList.length})
           </button>
         </div>
         <button onClick={handleLogout} className="flex items-center gap-1.5 text-xs font-bold text-stone-400 hover:text-stone-900 transition pb-3">
@@ -296,7 +294,7 @@ export default function AdminDashboard() {
       {activeTab === 'manage' && (
         <div className="space-y-3">
           {productsList.length === 0 ? (
-            <div className="text-center py-16 bg-white rounded-lg border border-stone-200/60 text-stone-400 text-sm font-light">لا توجد أي منتجات حالياً بالمتجر.</div>
+            <div className="text-center py-16 bg-white rounded-lg border border-stone-200/60 text-stone-400 text-sm font-light">{tr('لا توجد أي منتجات حالياً بالمتجر.', 'Aucun produit pour le moment.')}</div>
           ) : productsList.map((product) => {
             const productOrders = ordersList.filter(order => order.productId === product.id);
             const unreadCount = productOrders.filter(order => order.isRead !== true).length;
@@ -310,24 +308,24 @@ export default function AdminDashboard() {
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <button onClick={() => handleEditProduct(product)} className="text-xs font-bold text-stone-700 border border-stone-300 px-3 py-1.5 rounded-full hover:bg-stone-50 transition flex items-center gap-1"><Pencil size={12} /> تعديل</button>
-                    <button onClick={() => handleDeleteProduct(product.id, product.title)} className="text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50 transition">حذف</button>
+                    <button onClick={() => handleDeleteProduct(product.id, product.title)} className="text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50 transition">{tr('حذف', 'Supprimer')}</button>
                     <button onClick={() => openProductOrders(product.id)} className="text-xs font-bold text-stone-800 border border-stone-300 px-3 py-1.5 rounded-full hover:bg-stone-50 transition">
-                      الطلبات ({productOrders.length}) {unreadCount > 0 && <span className="ms-1 inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-red-600 px-1 text-white">{unreadCount}</span>}
+                      {tr('الطلبات', 'Commandes')} ({productOrders.length}) {unreadCount > 0 && <span className="ms-1 inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-red-600 px-1 text-white">{unreadCount}</span>}
                     </button>
                   </div>
                 </div>
                 {isExpanded && <div className="border-t border-stone-200 bg-stone-50 p-4 space-y-3">
-                  {productOrders.length === 0 ? <p className="text-sm text-stone-500 text-center py-5">لا توجد طلبات لهذا المنتج بعد.</p> : productOrders.map(order => (
+                  {productOrders.length === 0 ? <p className="text-sm text-stone-500 text-center py-5">{tr('لا توجد طلبات لهذا المنتج بعد.', 'Aucune commande pour ce produit.')}</p> : productOrders.map(order => (
                     <article key={order.id} className="bg-white border border-stone-200 rounded-md p-4 flex flex-wrap justify-between gap-4">
                       <div className="space-y-1 text-sm">
                         <div className="font-semibold">{order.customerName} <span className="text-xs font-normal text-stone-400">#{order.id.slice(-6)}</span></div>
-                        <p className="text-stone-600">الكمية: {order.quantity} · المقاس المطلوب: {order.size || 'غير محدد'} · السعر: {order.productPrice ?? product.price} د.ت</p>
+                        <p className="text-stone-600">{tr('الكمية', 'Quantité')}: {order.quantity} · {tr('المقاس المطلوب', 'Taille demandée')}: {order.size || tr('غير محدد', 'Non précisée')} · {tr('السعر', 'Prix')}: {order.productPrice ?? product.price} {locale === 'ar' ? 'د.ت' : 'TND'}</p>
                         <p className="text-xs text-stone-500">{order.customerCity}، {order.customerCountry} · {order.createdAt}</p>
                         <a href={getWhatsappLink(order.customerPhone)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-green-700 font-semibold"><MessageCircle size={14}/>{order.customerPhone}</a>
-                        <p className="text-xs text-stone-500">الحالة: {order.status === 'confirmed' ? 'مؤكد' : 'في انتظار التأكيد'}</p>
+                        <p className="text-xs text-stone-500">{tr('الحالة', 'Statut')}: {order.status === 'confirmed' ? tr('مؤكد', 'Confirmée') : tr('في انتظار التأكيد', 'En attente de confirmation')}</p>
                       </div>
                       <div className="flex items-start gap-2">
-                        {order.status !== 'confirmed' && <button onClick={() => handleConfirmOrder(order.id)} className="text-xs font-bold text-green-700 border border-green-200 px-3 py-1.5 rounded-full hover:bg-green-50"><CheckCircle2 size={14} className="inline me-1"/>تأكيد</button>}
+                        {order.status !== 'confirmed' && <button onClick={() => handleConfirmOrder(order.id)} className="text-xs font-bold text-green-700 border border-green-200 px-3 py-1.5 rounded-full hover:bg-green-50"><CheckCircle2 size={14} className="inline me-1"/>{tr('تأكيد', 'Confirmer')}</button>}
                         <button onClick={() => handleDeleteOrder(order.id)} className="text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50"><Trash2 size={14} className="inline me-1"/>حذف</button>
                       </div>
                     </article>
@@ -339,96 +337,7 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {activeTab === 'orders' && (
-        <div className="space-y-10">
-          <div>
-            <h3 className="text-sm font-bold text-stone-900 uppercase tracking-wider mb-4 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-              قيد الانتظار ({pendingOrders.length})
-            </h3>
-            <div className="space-y-3">
-              {pendingOrders.length === 0 ? (
-                <div className="text-center py-10 bg-white rounded-lg border border-stone-200/60 text-stone-400 text-sm font-light">لا توجد طلبيات قيد الانتظار حالياً.</div>
-              ) : (
-                pendingOrders.map((order) => (
-                  <div key={order.id} className="bg-white p-6 rounded-lg border border-amber-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-3">
-                        <span className="bg-stone-100 text-stone-800 text-[10px] font-mono font-bold px-2 py-0.5 rounded border border-stone-200">{order.id}</span>
-                        <h3 className="font-medium text-stone-900 text-base">{order.customerName}</h3>
-                      </div>
-                      <p className="text-sm text-stone-500 font-light">
-                        المنتج المحجوز: <span className="font-normal text-stone-800">{order.productTitle}</span>
-                        {' '}× <span className="font-semibold text-stone-900">{order.quantity}</span>
-                        {order.size && <> · المقاس: <b>{order.size}</b></>}
-                        {order.productPrice != null && <> · المجموع: <b>{order.productPrice * order.quantity} د.ت</b></>}
-                      </p>
-                      <p className="text-[11px] text-stone-400 font-light">تاريخ تلقي الطلب المباشر: {order.createdAt}</p>
-                    </div>
 
-                    <div className="flex flex-col md:items-end gap-3">
-                      <div className="bg-stone-50 p-4 rounded-md border border-stone-100 text-xs text-stone-600 min-w-[220px] space-y-1.5">
-                        <a href={getWhatsappLink(order.customerPhone)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-green-700 font-bold hover:underline">
-                          <MessageCircle size={14} /> {order.customerPhone}
-                        </a>
-                        <div>📍 العنوان المسجل: <span className="text-stone-900 font-normal">{order.customerCity}، {order.customerCountry}</span></div>
-                      </div>
-
-                      <div className="flex gap-2">
-                        <button onClick={() => handleConfirmOrder(order.id)} className="flex items-center gap-1.5 text-xs font-bold text-green-700 border border-green-200 px-3 py-1.5 rounded-full hover:bg-green-50 transition">
-                          <CheckCircle2 size={14} /> تأكيد
-                        </button>
-                        <button onClick={() => handleDeleteOrder(order.id)} className="flex items-center gap-1.5 text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50 transition">
-                          <Trash2 size={14} /> حذف
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
-          <div>
-            <h3 className="text-sm font-bold text-stone-900 uppercase tracking-wider mb-4 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-green-600"></span>
-              مؤكدة ({confirmedOrders.length})
-            </h3>
-            <div className="space-y-3">
-              {confirmedOrders.length === 0 ? (
-                <div className="text-center py-10 bg-white rounded-lg border border-stone-200/60 text-stone-400 text-sm font-light">لا توجد طلبيات مؤكدة بعد.</div>
-              ) : (
-                confirmedOrders.map((order) => (
-                  <div key={order.id} className="bg-white p-6 rounded-lg border border-green-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-6 opacity-90">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-3">
-                        <span className="bg-green-50 text-green-700 text-[10px] font-mono font-bold px-2 py-0.5 rounded border border-green-200">{order.id}</span>
-                        <h3 className="font-medium text-stone-900 text-base">{order.customerName}</h3>
-                      </div>
-                      <p className="text-sm text-stone-500 font-light">
-                        المنتج المحجوز: <span className="font-normal text-stone-800">{order.productTitle}</span>
-                        {' '}× <span className="font-semibold text-stone-900">{order.quantity}</span>
-                        {order.size && <> · المقاس: <b>{order.size}</b></>}
-                        {order.productPrice != null && <> · المجموع: <b>{order.productPrice * order.quantity} د.ت</b></>}
-                      </p>
-                      <p className="text-[11px] text-stone-400 font-light">تاريخ تلقي الطلب المباشر: {order.createdAt}</p>
-                    </div>
-
-                    <div className="flex flex-col md:items-end gap-3">
-                      <a href={getWhatsappLink(order.customerPhone)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-green-700 font-bold text-xs hover:underline">
-                        <MessageCircle size={14} /> {order.customerPhone}
-                      </a>
-                      <button onClick={() => handleDeleteOrder(order.id)} className="flex items-center gap-1.5 text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50 transition">
-                        <Trash2 size={14} /> حذف
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
   
