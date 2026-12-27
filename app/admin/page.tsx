@@ -16,6 +16,7 @@ export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState<'products' | 'manage' | 'orders'>('products');
   const [ordersList, setOrdersList] = useState<Order[]>([]);
   const [productsList, setProductsList] = useState<Product[]>([]);
+  const [expandedProductId, setExpandedProductId] = useState<string | null>(null);
 
   const [title, setTitle] = useState('');
   const [titleAr, setTitleAr] = useState('');
@@ -163,8 +164,8 @@ export default function AdminDashboard() {
     }
   };
 
-  const runAction = async (url: string, method: 'PATCH' | 'DELETE') => {
-    const res = await fetch(url, { method }).catch(() => null);
+  const runAction = async (url: string, method: 'PATCH' | 'DELETE', body?: Record<string, string>) => {
+    const res = await fetch(url, { method, ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) }).catch(() => null);
     if (res?.status === 401) return setIsLoggedIn(false);
     if (!res?.ok) return alert('تعذر تنفيذ العملية. حاول مرة أخرى.');
     loadData();
@@ -175,7 +176,17 @@ export default function AdminDashboard() {
     if (confirm(`هل تريد حذف "${title}" نهائياً؟`)) await runAction(`/api/products/${id}`, 'DELETE');
   };
 
-  const handleConfirmOrder = (id: string) => runAction(`/api/orders/${id}`, 'PATCH');
+  const handleConfirmOrder = (id: string) => runAction(`/api/orders/${id}`, 'PATCH', { action: 'confirm' });
+
+  const openProductOrders = async (productId: string) => {
+    const nextId = expandedProductId === productId ? null : productId;
+    setExpandedProductId(nextId);
+    if (!nextId) return;
+    const unread = ordersList.filter(order => order.productId === productId && order.isRead !== true);
+    if (!unread.length) return;
+    await Promise.all(unread.map(order => fetch(`/api/orders/${order.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'read' }) })));
+    setOrdersList(current => current.map(order => order.productId === productId ? { ...order, isRead: true } : order));
+  };
 
   const handleDeleteOrder = async (id: string) => {
     if (confirm('هل تريد حذف هذه الطلبية نهائياً؟')) await runAction(`/api/orders/${id}`, 'DELETE');
@@ -285,30 +296,46 @@ export default function AdminDashboard() {
       {activeTab === 'manage' && (
         <div className="space-y-3">
           {productsList.length === 0 ? (
-            <div className="text-center py-16 bg-white rounded-lg border border-stone-200/60 text-stone-400 text-sm font-light">
-              لا توجد أي منتجات حالياً بالمتجر.
-            </div>
-          ) : (
-            productsList.map((product) => (
-              <div key={product.id} className="bg-white p-4 rounded-lg border border-stone-200/60 shadow-sm flex items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <img src={product.image} alt={product.title} className="w-14 h-14 object-cover rounded-md border border-stone-200" />
-                  <div>
-                    <h3 className="font-medium text-stone-900 text-sm">{product.title}</h3>
-                    <p className="text-xs text-stone-500">{product.price} د.ت</p>
+            <div className="text-center py-16 bg-white rounded-lg border border-stone-200/60 text-stone-400 text-sm font-light">لا توجد أي منتجات حالياً بالمتجر.</div>
+          ) : productsList.map((product) => {
+            const productOrders = ordersList.filter(order => order.productId === product.id);
+            const unreadCount = productOrders.filter(order => order.isRead !== true).length;
+            const isExpanded = expandedProductId === product.id;
+            return (
+              <section key={product.id} className="bg-white rounded-lg border border-stone-200/60 shadow-sm overflow-hidden">
+                <div className="p-4 flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    <img src={product.image} alt={product.title} className="w-14 h-14 object-cover rounded-md border border-stone-200" />
+                    <div><h3 className="font-medium text-stone-900 text-sm">{product.title}</h3><p className="text-xs text-stone-500">{product.price} د.ت</p></div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button onClick={() => handleEditProduct(product)} className="text-xs font-bold text-stone-700 border border-stone-300 px-3 py-1.5 rounded-full hover:bg-stone-50 transition flex items-center gap-1"><Pencil size={12} /> تعديل</button>
+                    <button onClick={() => handleDeleteProduct(product.id, product.title)} className="text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50 transition">حذف</button>
+                    <button onClick={() => openProductOrders(product.id)} className="text-xs font-bold text-stone-800 border border-stone-300 px-3 py-1.5 rounded-full hover:bg-stone-50 transition">
+                      الطلبات ({productOrders.length}) {unreadCount > 0 && <span className="ms-1 inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-red-600 px-1 text-white">{unreadCount}</span>}
+                    </button>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => handleEditProduct(product)} className="text-xs font-bold text-stone-700 border border-stone-300 px-3 py-1.5 rounded-full hover:bg-stone-50 transition flex items-center gap-1">
-                    <Pencil size={12} /> تعديل
-                  </button>
-                  <button onClick={() => handleDeleteProduct(product.id, product.title)} className="text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50 transition">
-                    حذف
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
+                {isExpanded && <div className="border-t border-stone-200 bg-stone-50 p-4 space-y-3">
+                  {productOrders.length === 0 ? <p className="text-sm text-stone-500 text-center py-5">لا توجد طلبات لهذا المنتج بعد.</p> : productOrders.map(order => (
+                    <article key={order.id} className="bg-white border border-stone-200 rounded-md p-4 flex flex-wrap justify-between gap-4">
+                      <div className="space-y-1 text-sm">
+                        <div className="font-semibold">{order.customerName} <span className="text-xs font-normal text-stone-400">#{order.id.slice(-6)}</span></div>
+                        <p className="text-stone-600">الكمية: {order.quantity} · المقاس المطلوب: {order.size || 'غير محدد'} · السعر: {order.productPrice ?? product.price} د.ت</p>
+                        <p className="text-xs text-stone-500">{order.customerCity}، {order.customerCountry} · {order.createdAt}</p>
+                        <a href={getWhatsappLink(order.customerPhone)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-green-700 font-semibold"><MessageCircle size={14}/>{order.customerPhone}</a>
+                        <p className="text-xs text-stone-500">الحالة: {order.status === 'confirmed' ? 'مؤكد' : 'في انتظار التأكيد'}</p>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        {order.status !== 'confirmed' && <button onClick={() => handleConfirmOrder(order.id)} className="text-xs font-bold text-green-700 border border-green-200 px-3 py-1.5 rounded-full hover:bg-green-50"><CheckCircle2 size={14} className="inline me-1"/>تأكيد</button>}
+                        <button onClick={() => handleDeleteOrder(order.id)} className="text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50"><Trash2 size={14} className="inline me-1"/>حذف</button>
+                      </div>
+                    </article>
+                  ))}
+                </div>}
+              </section>
+            );
+          })}
         </div>
       )}
 
