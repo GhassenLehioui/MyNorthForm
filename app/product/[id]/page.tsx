@@ -17,6 +17,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const [city, setCity] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [size, setSize] = useState('');
+  const [customSize, setCustomSize] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
@@ -35,11 +36,12 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
 
   async function checkout(event: React.FormEvent) {
     event.preventDefault();
-    if (!size) return setError(locale === 'ar' ? 'اختر المقاس.' : 'Choisissez une taille.');
+    const requestedSize = size === '__custom__' ? customSize.trim() : size;
+    if (!requestedSize) return setError(locale === 'ar' ? 'اختر المقاس أو اكتب المقاس المطلوب.' : 'Choisissez ou saisissez une taille.');
     setSubmitting(true); setError('');
     try {
       const response = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-        requestId, productId: product!.id, quantity, size, customerName: name, customerPhone: phone, customerCity: city,
+        requestId, productId: product!.id, quantity, size: requestedSize, customerName: name, customerPhone: phone, customerCity: city,
       }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to place order.');
@@ -60,6 +62,8 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         <p>{description}</p>
         <h3 className="text-xs uppercase tracking-widest mt-8">{t.sizes}</h3>
         <div className="size-list">{sizes.map(s => <button type="button" key={s} aria-pressed={size===s} onClick={() => { setSize(s); setError(''); }} className="size-chip" style={{background:size===s?'#20251f':'transparent',color:size===s?'white':'inherit'}}>{s}</button>)}</div>
+        <button type="button" className="size-chip" aria-pressed={size === '__custom__'} onClick={() => { setSize('__custom__'); setError(''); }} style={{background:size==='__custom__'?'#20251f':'transparent',color:size==='__custom__'?'white':'inherit'}}>{locale === 'ar' ? 'مقاس آخر' : 'Autre taille'}</button>
+        {size === '__custom__' && <input value={customSize} onChange={e => setCustomSize(e.target.value)} placeholder={locale === 'ar' ? 'اكتب المقاس المطلوب' : 'Saisissez la taille souhaitée'} aria-label={locale === 'ar' ? 'المقاس المطلوب' : 'Taille souhaitée'} />}
         {!product.available ? <p>{t.unavailable}</p> : success ? <div className="border border-green-700 p-5 mt-8">✓ {locale === 'ar' ? 'تم تسجيل طلبك بنجاح. سنتواصل معك قريباً.' : 'Commande reçue. Nous vous contacterons bientôt.'}</div> :
         <form className="order-form" onSubmit={checkout}>
           <h3 className="text-xs uppercase tracking-widest">{t.order}</h3>
