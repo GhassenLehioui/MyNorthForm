@@ -16,7 +16,7 @@ export default function AdminDashboard() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isSubmittingLogin, setIsSubmittingLogin] = useState(false);
-  const [activeTab, setActiveTab] = useState<'products' | 'manage' | 'orders'>('products');
+  const [activeTab, setActiveTab] = useState<'products' | 'manage'>('products');
   const [ordersList, setOrdersList] = useState<Order[]>([]);
   const [productsList, setProductsList] = useState<Product[]>([]);
   const [expandedProductId, setExpandedProductId] = useState<string | null>(null);
@@ -95,7 +95,7 @@ export default function AdminDashboard() {
         setIsLoggedIn(true);
         setPassword('');
       } else {
-        setError(data.error || 'حدث خطأ أثناء {tr('تسجيل الدخول', 'Connexion')}.');
+        setError(data.error || tr('حدث خطأ أثناء تسجيل الدخول.', 'Une erreur est survenue pendant la connexion.'));
       }
     } catch {
       setError('تعذر الاتصال بالسيرفر، حاولي مرة أخرى.');
@@ -219,7 +219,7 @@ export default function AdminDashboard() {
           </div>
           {error && <p className="text-xs text-stone-500 text-center font-light">{error}</p>}
           <button type="submit" disabled={isSubmittingLogin} className="w-full bg-stone-900 text-white py-3.5 rounded-md text-xs font-bold tracking-widest uppercase hover:bg-stone-800 transition disabled:opacity-50">
-            {isSubmittingLogin ? 'جاري التحقق...' : 'تسجيل الدخول'}
+            {isSubmittingLogin ? tr('جاري التحقق...', 'Vérification...') : tr('تسجيل الدخول', 'Connexion')}
           </button>
         </form>
       </div>
@@ -307,7 +307,7 @@ export default function AdminDashboard() {
                     <div><h3 className="font-medium text-stone-900 text-sm">{product.title}</h3><p className="text-xs text-stone-500">{product.price} د.ت</p></div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <button onClick={() => handleEditProduct(product)} className="text-xs font-bold text-stone-700 border border-stone-300 px-3 py-1.5 rounded-full hover:bg-stone-50 transition flex items-center gap-1"><Pencil size={12} /> تعديل</button>
+                    <button onClick={() => handleEditProduct(product)} className="text-xs font-bold text-stone-700 border border-stone-300 px-3 py-1.5 rounded-full hover:bg-stone-50 transition flex items-center gap-1"><Pencil size={12} /> {tr('تعديل', 'Modifier')}</button>
                     <button onClick={() => handleDeleteProduct(product.id, product.title)} className="text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50 transition">{tr('حذف', 'Supprimer')}</button>
                     <button onClick={() => openProductOrders(product.id)} className="text-xs font-bold text-stone-800 border border-stone-300 px-3 py-1.5 rounded-full hover:bg-stone-50 transition">
                       {tr('الطلبات', 'Commandes')} ({productOrders.length}) {unreadCount > 0 && <span className="ms-1 inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-red-600 px-1 text-white">{unreadCount}</span>}
@@ -326,7 +326,7 @@ export default function AdminDashboard() {
                       </div>
                       <div className="flex items-start gap-2">
                         {order.status !== 'confirmed' && <button onClick={() => handleConfirmOrder(order.id)} className="text-xs font-bold text-green-700 border border-green-200 px-3 py-1.5 rounded-full hover:bg-green-50"><CheckCircle2 size={14} className="inline me-1"/>{tr('تأكيد', 'Confirmer')}</button>}
-                        <button onClick={() => handleDeleteOrder(order.id)} className="text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50"><Trash2 size={14} className="inline me-1"/>حذف</button>
+                        <button onClick={() => handleDeleteOrder(order.id)} className="text-xs font-bold text-red-500 border border-red-200 px-3 py-1.5 rounded-full hover:bg-red-50"><Trash2 size={14} className="inline me-1"/>{tr('حذف', 'Supprimer')}</button>
                       </div>
                     </article>
                   ))}
