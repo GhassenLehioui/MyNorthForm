@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import './globals.css';
 import { I18nProvider } from './lib/i18n';
 import SiteShell from './components/SiteShell';
@@ -8,10 +9,12 @@ export const metadata: Metadata = {
   description: 'A considered wardrobe for modern men. Une sélection de vêtements masculins.',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="fr" dir="ltr" suppressHydrationWarning>
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const cookieStore = await cookies();
+  const initialLocale = cookieStore.get('market-locale')?.value === 'ar' ? 'ar' : 'fr';
+  return <html lang={initialLocale} dir={initialLocale === 'ar' ? 'rtl' : 'ltr'}>
     <body>
-      <I18nProvider><SiteShell>{children}</SiteShell></I18nProvider>
+      <I18nProvider initialLocale={initialLocale}><SiteShell>{children}</SiteShell></I18nProvider>
     </body>
   </html>;
 }
