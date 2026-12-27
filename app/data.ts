@@ -27,6 +27,7 @@ export interface Order {
   customerCountry: string;
   customerCity: string;
   status: 'pending' | 'confirmed';
+  isRead?: boolean;
   createdAt: string;
 }
 
