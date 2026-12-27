@@ -9,4 +9,10 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx tsc --noEmit
+      - run: npm run lint
       - run: npm test
+      - name: Production build
+        run: npm run build
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/northform-ci
+          ADMIN_SESSION_SECRET: ci-only-placeholder-secret
