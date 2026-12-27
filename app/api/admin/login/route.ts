@@ -16,14 +16,14 @@ export async function POST(request: Request) {
 
   if (!adminPassword || !sessionSecret) {
     return NextResponse.json(
-      { error: 'الإعدادات الإدارية غير مكتملة على السيرفر. تواصلي مع المطور.' },
+      { error: 'الإعدادات الإدارية غير مكتملة على السيرفر. تواصل مع المطور.' },
       { status: 500 }
     );
   }
 
   if (password !== adminPassword) {
     return NextResponse.json(
-      { error: 'كلمة المرور غير مطابقة للسجلات الإدارية الخاصة بخمار ملاك.' },
+      { error: 'كلمة المرور الإدارية غير صحيحة.' },
       { status: 401 }
     );
   }
