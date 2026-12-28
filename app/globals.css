@@ -41,4 +41,4 @@ button{font:inherit;cursor:pointer}
 .mobile-nav{position:absolute;inset-inline:0;top:100%;display:grid;gap:18px;padding:22px 18px;background:var(--paper);border-bottom:1px solid var(--line)}
 @media(max-width:800px){.menu-button{display:flex}}
 [dir="rtl"],[dir="rtl"] *{letter-spacing:0!important}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}.product-skeleton .product-photo{animation:none!important}}
