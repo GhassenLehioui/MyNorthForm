@@ -16,6 +16,8 @@ type ProductCacheValue = {
   rememberProducts: (products: Product[], force?: boolean) => void;
   removeProduct: (id: string) => void;
   getProduct: (id: string) => Product | null;
+  isFresh: (id: string) => boolean;
+  markViewed: (id: string) => void;
 };
 
 const ProductCacheContext = createContext<ProductCacheValue | null>(null);
@@ -59,24 +61,22 @@ export function ProductCacheProvider({ children }: { children: React.ReactNode }
     cache.current.delete(id);
   }, []);
 
-  const getProduct = useCallback((id: string) => {
+  const getProduct = useCallback((id: string) => cache.current.get(id)?.product ?? null, []);
+
+  const isFresh = useCallback((id: string) => {
     const entry = cache.current.get(id);
-    if (!entry) return null;
-
-    const now = Date.now();
-    if (now - entry.cachedAt >= PRODUCT_CACHE_TTL_MS) {
-      cache.current.delete(id);
-      return null;
-    }
-
-    entry.lastViewedAt = now;
-    // Refresh insertion order too, so the Map also reflects recent use.
-    cache.current.delete(id);
-    cache.current.set(id, entry);
-    return entry.product;
+    return !!entry && Date.now() - entry.cachedAt < PRODUCT_CACHE_TTL_MS;
   }, []);
 
-  const value = useMemo(() => ({ rememberProducts, getProduct, removeProduct }), [rememberProducts, getProduct, removeProduct]);
+  const markViewed = useCallback((id: string) => {
+    const entry = cache.current.get(id);
+    if (!entry) return;
+    entry.lastViewedAt = Date.now();
+    cache.current.delete(id);
+    cache.current.set(id, entry);
+  }, []);
+
+  const value = useMemo(() => ({ rememberProducts, getProduct, isFresh, markViewed, removeProduct }), [rememberProducts, getProduct, isFresh, markViewed, removeProduct]);
 
   return <ProductCacheContext.Provider value={value}>{children}</ProductCacheContext.Provider>;
 }
