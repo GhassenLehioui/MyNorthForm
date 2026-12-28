@@ -37,9 +37,11 @@ function ProductCard({ product, index, locale, currency, addLabel, unavailableLa
   </Link>;
 }
 
-function ProductSkeleton() {
-  return <div className="product-card product-skeleton" aria-hidden="true">
-    <div className="product-photo" />
+function ProductSkeleton({ loadingLabel }: { loadingLabel: string }) {
+  return <div className="product-card product-skeleton" role="status" aria-label={loadingLabel}>
+    <div className="product-photo">
+      <span className="product-loading-indicator" aria-hidden="true" />
+    </div>
     <div className="product-info"><div><div className="skeleton-line" /><div className="skeleton-line short" /></div><div className="skeleton-price" /></div>
     <div className="skeleton-cta" />
   </div>;
@@ -117,7 +119,7 @@ export default function Storefront({ productPromises }: { productPromises: Promi
       <div className="shell">
         <div className="section-heading collection-heading"><div><span className="eyebrow dark-eyebrow">{t.newArrivals}</span><h2>{t.featured}</h2></div><span className="section-count">{String(useInitialStream ? 12 : products.length).padStart(2,'0')} PRODUCTS</span></div>
         {category && <button type="button" onClick={() => load('', 1)} className="language-button mb-6">{t.all} ✕</button>}
-        {useInitialStream ? <div className="product-grid">{productPromises.map((promise, index) => <Suspense key={index} fallback={<ProductSkeleton />}><StreamedProduct promise={promise} index={index} locale={locale} currency={t.currency} addLabel={t.add} unavailableLabel={t.unavailable} emptyLabel={t.empty} onResolved={markInitialHasMore} /></Suspense>)}</div> : products.length ? <div className="product-grid">{products.map((product, index) => <ProductCard key={product.id} product={product} index={index} locale={locale} currency={t.currency} addLabel={t.add} unavailableLabel={t.unavailable} />)}</div> : <div className="empty-state">{t.empty}</div>}
+        {useInitialStream ? <div className="product-grid">{productPromises.map((promise, index) => <Suspense key={index} fallback={<ProductSkeleton loadingLabel={t.loading} />}><StreamedProduct promise={promise} index={index} locale={locale} currency={t.currency} addLabel={t.add} unavailableLabel={t.unavailable} emptyLabel={t.empty} onResolved={markInitialHasMore} /></Suspense>)}</div> : products.length ? <div className="product-grid">{products.map((product, index) => <ProductCard key={product.id} product={product} index={index} locale={locale} currency={t.currency} addLabel={t.add} unavailableLabel={t.unavailable} />)}</div> : <div className="empty-state">{t.empty}</div>}
         {hasMore && <button type="button" onClick={() => load(category, page + 1)} disabled={loadingMore} className="primary-button mt-10 border-0">{loadingMore ? t.loading : locale === 'ar' ? 'عرض المزيد' : 'Voir plus'}</button>}
       </div>
     </section>
