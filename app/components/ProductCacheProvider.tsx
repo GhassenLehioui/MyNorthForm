@@ -43,7 +43,7 @@ export function ProductCacheProvider({ children }: { children: React.ReactNode }
       let leastRecentTime = Number.POSITIVE_INFINITY;
 
       for (const [id, entry] of cache.current) {
-        const recency = entry.lastViewedAt || entry.cachedAt;
+        const recency = entry.lastViewedAt;
         if (recency < leastRecentTime) {
           leastRecentTime = recency;
           leastRecentlyViewedId = id;
