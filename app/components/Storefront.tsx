@@ -2,7 +2,7 @@
 
 import Image from './SmartImage';
 import Link from 'next/link';
-import { Suspense, use, useEffect, useState } from 'react';
+import { Suspense, use, useCallback, useEffect, useState } from 'react';
 import { ArrowDown, ArrowUpRight, MoveUpRight } from 'lucide-react';
 import type { Product } from '../data';
 import { useI18n } from '../lib/i18n';
@@ -45,17 +45,21 @@ function ProductSkeleton() {
   </div>;
 }
 
-function StreamedProduct({ promise, index, locale, currency, addLabel, unavailableLabel }: {
+function StreamedProduct({ promise, index, locale, currency, addLabel, unavailableLabel, onResolved }: {
   promise: Promise<Product | null>;
   index: number;
   locale: string;
   currency: string;
   addLabel: string;
   unavailableLabel: string;
+  onResolved?: (exists: boolean) => void;
 }) {
   const product = use(promise);
   const { rememberProducts } = useProductCache();
-  useEffect(() => { if (product) rememberProducts([product]); }, [product, rememberProducts]);
+  useEffect(() => {
+    if (product) rememberProducts([product]);
+    if (index === 11) onResolved?.(!!product);
+  }, [product, rememberProducts, index, onResolved]);
   if (!product) return null;
   return <ProductCard product={product} index={index} locale={locale} currency={currency} addLabel={addLabel} unavailableLabel={unavailableLabel} />;
 }
@@ -63,12 +67,13 @@ function StreamedProduct({ promise, index, locale, currency, addLabel, unavailab
 export default function Storefront({ productPromises }: { productPromises: Promise<Product | null>[] }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [category, setCategory] = useState('');
   const [useInitialStream, setUseInitialStream] = useState(true);
   const { rememberProducts } = useProductCache();
   const { locale, t } = useI18n();
+  const markInitialHasMore = useCallback((exists: boolean) => setHasMore(exists), []);
 
   async function load(nextCategory: string, nextPage: number) {
     setLoadingMore(true);
@@ -111,7 +116,7 @@ export default function Storefront({ productPromises }: { productPromises: Promi
       <div className="shell">
         <div className="section-heading collection-heading"><div><span className="eyebrow dark-eyebrow">{t.newArrivals}</span><h2>{t.featured}</h2></div><span className="section-count">{String(useInitialStream ? 12 : products.length).padStart(2,'0')} PRODUCTS</span></div>
         {category && <button type="button" onClick={() => load('', 1)} className="language-button mb-6">{t.all} ✕</button>}
-        {useInitialStream ? <div className="product-grid">{productPromises.map((promise, index) => <Suspense key={index} fallback={<ProductSkeleton />}><StreamedProduct promise={promise} index={index} locale={locale} currency={t.currency} addLabel={t.add} unavailableLabel={t.unavailable} /></Suspense>)}</div> : products.length ? <div className="product-grid">{products.map((product, index) => <ProductCard key={product.id} product={product} index={index} locale={locale} currency={t.currency} addLabel={t.add} unavailableLabel={t.unavailable} />)}</div> : <div className="empty-state">{t.empty}</div>}
+        {useInitialStream ? <div className="product-grid">{productPromises.map((promise, index) => <Suspense key={index} fallback={<ProductSkeleton />}><StreamedProduct promise={promise} index={index} locale={locale} currency={t.currency} addLabel={t.add} unavailableLabel={t.unavailable} onResolved={markInitialHasMore} /></Suspense>)}</div> : products.length ? <div className="product-grid">{products.map((product, index) => <ProductCard key={product.id} product={product} index={index} locale={locale} currency={t.currency} addLabel={t.add} unavailableLabel={t.unavailable} />)}</div> : <div className="empty-state">{t.empty}</div>}
         {hasMore && <button type="button" onClick={() => load(category, page + 1)} disabled={loadingMore} className="primary-button mt-10 border-0">{loadingMore ? t.loading : locale === 'ar' ? 'عرض المزيد' : 'Voir plus'}</button>}
       </div>
     </section>
