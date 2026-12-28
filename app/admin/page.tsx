@@ -6,10 +6,12 @@ import { useRouter } from 'next/navigation';
 import { MessageCircle, CheckCircle2, Trash2, LogOut, Pencil, X } from 'lucide-react';
 import { Order, Product } from '../data';
 import { useI18n } from '../lib/i18n';
+import { useProductCache } from '../components/ProductCacheProvider';
 
 export default function AdminDashboard() {
   const router = useRouter();
   const { locale, dir } = useI18n();
+  const { rememberProducts, removeProduct } = useProductCache();
   const tr = (ar: string, fr: string) => locale === 'ar' ? ar : fr;
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -39,7 +41,7 @@ export default function AdminDashboard() {
       if (res.status === 401) setIsLoggedIn(false);
       return res.ok ? res.json() : null;
     }).then(data => { if (data) setOrdersList(data.orders || []); });
-    fetch(`/api/products?limit=48&t=${Date.now()}`).then(res => res.ok ? res.json() : { products: [] }).then(data => setProductsList(data.products || []));
+    fetch(`/api/products?limit=48&t=${Date.now()}`).then(res => res.ok ? res.json() : { products: [] }).then(data => { setProductsList(data.products || []); rememberProducts(data.products || [], true); });
   };
 
   // التحقق من وجود جلسة سارية بالفعل (مثلاً بعد تحديث الصفحة)
@@ -171,6 +173,10 @@ export default function AdminDashboard() {
     const res = await fetch(url, { method, ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) }).catch(() => null);
     if (res?.status === 401) return setIsLoggedIn(false);
     if (!res?.ok) return alert('تعذر تنفيذ العملية. حاول مرة أخرى.');
+    if (method === 'DELETE' && url.startsWith('/api/products/')) {
+      const deletedProductId = url.split('/').pop();
+      if (deletedProductId) removeProduct(deletedProductId);
+    }
     loadData();
     router.refresh();
   };
