@@ -45,13 +45,14 @@ function ProductSkeleton() {
   </div>;
 }
 
-function StreamedProduct({ promise, index, locale, currency, addLabel, unavailableLabel, onResolved }: {
+function StreamedProduct({ promise, index, locale, currency, addLabel, unavailableLabel, emptyLabel, onResolved }: {
   promise: Promise<Product | null>;
   index: number;
   locale: string;
   currency: string;
   addLabel: string;
   unavailableLabel: string;
+  emptyLabel: string;
   onResolved?: (exists: boolean) => void;
 }) {
   const product = use(promise);
@@ -60,7 +61,7 @@ function StreamedProduct({ promise, index, locale, currency, addLabel, unavailab
     if (product) rememberProducts([product]);
     if (index === 11) onResolved?.(!!product);
   }, [product, rememberProducts, index, onResolved]);
-  if (!product) return null;
+  if (!product) return index === 0 ? <div className="empty-state">{emptyLabel}</div> : null;
   return <ProductCard product={product} index={index} locale={locale} currency={currency} addLabel={addLabel} unavailableLabel={unavailableLabel} />;
 }
 
@@ -116,7 +117,7 @@ export default function Storefront({ productPromises }: { productPromises: Promi
       <div className="shell">
         <div className="section-heading collection-heading"><div><span className="eyebrow dark-eyebrow">{t.newArrivals}</span><h2>{t.featured}</h2></div><span className="section-count">{String(useInitialStream ? 12 : products.length).padStart(2,'0')} PRODUCTS</span></div>
         {category && <button type="button" onClick={() => load('', 1)} className="language-button mb-6">{t.all} ✕</button>}
-        {useInitialStream ? <div className="product-grid">{productPromises.map((promise, index) => <Suspense key={index} fallback={<ProductSkeleton />}><StreamedProduct promise={promise} index={index} locale={locale} currency={t.currency} addLabel={t.add} unavailableLabel={t.unavailable} onResolved={markInitialHasMore} /></Suspense>)}</div> : products.length ? <div className="product-grid">{products.map((product, index) => <ProductCard key={product.id} product={product} index={index} locale={locale} currency={t.currency} addLabel={t.add} unavailableLabel={t.unavailable} />)}</div> : <div className="empty-state">{t.empty}</div>}
+        {useInitialStream ? <div className="product-grid">{productPromises.map((promise, index) => <Suspense key={index} fallback={<ProductSkeleton />}><StreamedProduct promise={promise} index={index} locale={locale} currency={t.currency} addLabel={t.add} unavailableLabel={t.unavailable} emptyLabel={t.empty} onResolved={markInitialHasMore} /></Suspense>)}</div> : products.length ? <div className="product-grid">{products.map((product, index) => <ProductCard key={product.id} product={product} index={index} locale={locale} currency={t.currency} addLabel={t.add} unavailableLabel={t.unavailable} />)}</div> : <div className="empty-state">{t.empty}</div>}
         {hasMore && <button type="button" onClick={() => load(category, page + 1)} disabled={loadingMore} className="primary-button mt-10 border-0">{loadingMore ? t.loading : locale === 'ar' ? 'عرض المزيد' : 'Voir plus'}</button>}
       </div>
     </section>
