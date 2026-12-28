@@ -13,6 +13,7 @@ export default function ProductDetailClient({ id }: { id: string }) {
   const { getProduct, isFresh, markViewed, rememberProducts } = useProductCache();
   const [product, setProduct] = useState<Product | null>(() => getProduct(id));
   const [loading, setLoading] = useState(() => !getProduct(id));
+  const [imageLoaded, setImageLoaded] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [city, setCity] = useState('');
@@ -57,7 +58,30 @@ export default function ProductDetailClient({ id }: { id: string }) {
     return () => { active = false; };
   }, [id, getProduct, isFresh, markViewed, rememberProducts]);
 
-  if (loading) return <div className="product-page shell">{t.loading}</div>;
+  useEffect(() => { setImageLoaded(false); }, [product?.image]);
+
+  if (loading) return <main className="product-page shell" dir={dir} aria-busy="true">
+    <div className="product-layout mt-8 product-detail-loading">
+      <div className="product-detail-image-frame">
+        <div className="product-detail-image product-detail-image-skeleton">
+          <span className="product-detail-spinner" role="status" aria-label={t.loading} />
+        </div>
+      </div>
+      <div className="product-copy product-copy-skeleton">
+        <div className="detail-skeleton-line eyebrow-line" />
+        <div className="detail-skeleton-line title-line" />
+        <div className="detail-skeleton-line price-line" />
+        <div className="detail-skeleton-line section-line" />
+        <div className="detail-skeleton-line description-line" />
+        <div className="detail-skeleton-line description-line short" />
+        <div className="detail-skeleton-line section-line" />
+        <div className="detail-skeleton-chips"><i /><i /><i /><i /></div>
+        <div className="detail-skeleton-line order-line" />
+        <div className="detail-skeleton-line order-line" />
+        <div className="detail-skeleton-button" />
+      </div>
+    </div>
+  </main>;
   if (!product) return <div className="product-page shell">Product not found.</div>;
 
   const title = locale === 'ar' ? product.titleAr || product.title : product.titleFr || product.title;
@@ -92,7 +116,10 @@ export default function ProductDetailClient({ id }: { id: string }) {
   return <main className="product-page shell" dir={dir}>
     <Link href="/" className="back-link inline-flex items-center gap-2"><ArrowLeft size={15}/>{t.home}</Link>
     <div className="product-layout mt-8">
-      <div className="product-detail-image">{product.image ? <SmartImage src={product.image} alt={title} fill priority sizes="(max-width: 800px) 100vw, 55vw" /> : <div className="image-placeholder">N/F</div>}</div>
+      <div className="product-detail-image-frame"><div className="product-detail-image">{product.image ? <>
+        <SmartImage src={product.image} alt={title} fill priority sizes="(max-width: 800px) 100vw, 55vw" onLoad={() => setImageLoaded(true)} onError={() => setImageLoaded(true)} />
+        {!imageLoaded && <span className="product-detail-spinner" role="status" aria-label={t.loading} />}
+      </> : <div className="image-placeholder">N/F</div>}</div></div>
       <div className="product-copy">
         <span className="eyebrow dark-eyebrow">NORTHFORM / COLLECTION</span>
         <h1>{title}</h1>

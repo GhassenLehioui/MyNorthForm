@@ -2,9 +2,9 @@
 
 import Image from './SmartImage';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { Suspense, use, useCallback, useEffect, useState } from 'react';
 import { ArrowDown, ArrowUpRight, MoveUpRight } from 'lucide-react';
-import { Product } from '../data';
+import type { Product } from '../data';
 import { useI18n } from '../lib/i18n';
 import { useProductCache } from './ProductCacheProvider';
 
@@ -15,14 +15,69 @@ const categories = [
   { key: 'formal', image: 'https://images.unsplash.com/photo-1617137968427-85924c800a22?auto=format&fit=crop&w=900&q=85' },
 ] as const;
 
-export default function Storefront({ products: initial }: { products: Product[] }) {
-  const [products, setProducts] = useState(initial);
+function ProductCard({ product, index, locale, currency, addLabel, unavailableLabel }: {
+  product: Product;
+  index: number;
+  locale: string;
+  currency: string;
+  addLabel: string;
+  unavailableLabel: string;
+}) {
+  const title = locale === 'ar' ? (product.titleAr || product.title) : (product.titleFr || product.title);
+  const description = locale === 'ar' ? (product.descriptionAr || product.description || '') : (product.descriptionFr || product.description || '');
+
+  return <Link href={`/product/${product.id}`} className="product-card">
+    <div className="product-photo">
+      {product.image ? <Image src={product.image} alt={title} fill sizes="(max-width: 700px) 50vw, 25vw" /> : <div className="image-placeholder">N/F</div>}
+      {!product.available && <span className="sold-out">{unavailableLabel}</span>}
+      <span className="product-number">{String(index + 1).padStart(2, '0')}</span>
+    </div>
+    <div className="product-info"><div><h3>{title}</h3><p>{description.slice(0, 68)}</p></div><strong>{product.price} <small>{currency}</small></strong></div>
+    <span className="product-cta">{addLabel}<ArrowUpRight size={15}/></span>
+  </Link>;
+}
+
+function ProductSkeleton({ loadingLabel }: { loadingLabel: string }) {
+  return <div className="product-card product-skeleton" role="status" aria-label={loadingLabel}>
+    <div className="product-photo">
+      <span className="product-loading-indicator" aria-hidden="true" />
+    </div>
+    <div className="product-info"><div><div className="skeleton-line" /><div className="skeleton-line short" /></div><div className="skeleton-price" /></div>
+    <div className="skeleton-cta" />
+  </div>;
+}
+
+function StreamedProduct({ promise, index, locale, currency, addLabel, unavailableLabel, emptyLabel, onResolved }: {
+  promise: Promise<Product | null>;
+  index: number;
+  locale: string;
+  currency: string;
+  addLabel: string;
+  unavailableLabel: string;
+  emptyLabel: string;
+  onResolved?: (exists: boolean) => void;
+}) {
+  const product = use(promise);
   const { rememberProducts } = useProductCache();
-  useEffect(() => { rememberProducts(initial); }, [initial, rememberProducts]);
+  useEffect(() => {
+    if (product) rememberProducts([product]);
+    if (index === 11) onResolved?.(!!product);
+  }, [product, rememberProducts, index, onResolved]);
+  if (!product) return index === 0 ? <div className="empty-state">{emptyLabel}</div> : null;
+  return <ProductCard product={product} index={index} locale={locale} currency={currency} addLabel={addLabel} unavailableLabel={unavailableLabel} />;
+}
+
+export default function Storefront({ productPromises }: { productPromises: Promise<Product | null>[] }) {
+  const [products, setProducts] = useState<Product[]>([]);
   const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(initial.length === 12);
+  const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [category, setCategory] = useState('');
+  const [useInitialStream, setUseInitialStream] = useState(true);
+  const { rememberProducts } = useProductCache();
+  const { locale, t } = useI18n();
+  const markInitialHasMore = useCallback((exists: boolean) => setHasMore(exists), []);
+
   async function load(nextCategory: string, nextPage: number) {
     setLoadingMore(true);
     try {
@@ -31,14 +86,15 @@ export default function Storefront({ products: initial }: { products: Product[] 
       const data = await res.json();
       rememberProducts(data.products as Product[]);
       setProducts(list => nextPage === 1 ? data.products : [...list, ...data.products.filter((p: Product) => !list.some(x => x.id === p.id))]);
+      setUseInitialStream(false);
       setCategory(nextCategory);
       setPage(nextPage);
       setHasMore(data.hasMore);
-    } finally { setLoadingMore(false); }
+    } finally {
+      setLoadingMore(false);
+    }
   }
-  const { locale, t } = useI18n();
-  const titleFor = (p: Product) => locale === 'ar' ? (p.titleAr || p.title) : (p.titleFr || p.title);
-  const descriptionFor = (p: Product) => locale === 'ar' ? (p.descriptionAr || p.description || '') : (p.descriptionFr || p.description || '');
+
   return <>
     <section className="hero">
       <div className="hero-image"><Image src="https://images.unsplash.com/photo-1617137968427-85924c800a22?auto=format&fit=crop&w=1920&q=80" alt="" fill priority sizes="100vw" className="object-cover object-[center_36%]" /></div>
@@ -61,16 +117,9 @@ export default function Storefront({ products: initial }: { products: Product[] 
     </section>
     <section id="collection" className="collection-section">
       <div className="shell">
-        <div className="section-heading collection-heading"><div><span className="eyebrow dark-eyebrow">{t.newArrivals}</span><h2>{t.featured}</h2></div><span className="section-count">{String(products.length).padStart(2,'0')} PRODUCTS</span></div>
+        <div className="section-heading collection-heading"><div><span className="eyebrow dark-eyebrow">{t.newArrivals}</span><h2>{t.featured}</h2></div><span className="section-count">{String(useInitialStream ? 12 : products.length).padStart(2,'0')} PRODUCTS</span></div>
         {category && <button type="button" onClick={() => load('', 1)} className="language-button mb-6">{t.all} ✕</button>}
-        {products.length ? <div className="product-grid">{products.map((p, i) => <Link href={`/product/${p.id}`} className="product-card" key={p.id}>
-          <div className="product-photo">{p.image ? <Image src={p.image} alt={titleFor(p)} fill sizes="(max-width: 700px) 50vw, 25vw" /> : <div className="image-placeholder">N/F</div>}
-            {!p.available && <span className="sold-out">{t.unavailable}</span>}
-            <span className="product-number">{String(i+1).padStart(2,'0')}</span>
-          </div>
-          <div className="product-info"><div><h3>{titleFor(p)}</h3><p>{descriptionFor(p).slice(0,68)}</p></div><strong>{p.price} <small>{t.currency}</small></strong></div>
-          <span className="product-cta">{t.add}<ArrowUpRight size={15}/></span>
-        </Link>)}</div> : <div className="empty-state">{t.empty}</div>}
+        {useInitialStream ? <div className="product-grid">{productPromises.map((promise, index) => <Suspense key={index} fallback={<ProductSkeleton loadingLabel={t.loading} />}><StreamedProduct promise={promise} index={index} locale={locale} currency={t.currency} addLabel={t.add} unavailableLabel={t.unavailable} emptyLabel={t.empty} onResolved={markInitialHasMore} /></Suspense>)}</div> : products.length ? <div className="product-grid">{products.map((product, index) => <ProductCard key={product.id} product={product} index={index} locale={locale} currency={t.currency} addLabel={t.add} unavailableLabel={t.unavailable} />)}</div> : <div className="empty-state">{t.empty}</div>}
         {hasMore && <button type="button" onClick={() => load(category, page + 1)} disabled={loadingMore} className="primary-button mt-10 border-0">{loadingMore ? t.loading : locale === 'ar' ? 'عرض المزيد' : 'Voir plus'}</button>}
       </div>
     </section>
