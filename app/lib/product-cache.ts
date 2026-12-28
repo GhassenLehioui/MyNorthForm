@@ -55,10 +55,34 @@ export async function getCachedProductPage(limit: number, page: number, category
       };
     },
     ['products-page-v1', String(limit), String(page), category || 'all'],
-    { revalidate: 60, tags: ['products'] },
+    { revalidate: 300, tags: ['products'] },
   );
 
   return readPage();
+}
+
+/**
+ * Cache each homepage position independently so React can stream product cards
+ * as their individual database reads resolve instead of waiting for all 12.
+ */
+export async function getCachedHomeProduct(position: number): Promise<Product | null> {
+  const safePosition = Math.max(0, Math.floor(position));
+  const readProductAtPosition = unstable_cache(
+    async () => {
+      const db = await getDb();
+      const doc = await db.collection('products')
+        .find({}, { projection: { title: 1, titleFr: 1, titleAr: 1, price: 1, image: 1, available: 1, description: 1, descriptionFr: 1, descriptionAr: 1, category: 1, sizes: 1 } })
+        .sort({ _id: -1 })
+        .skip(safePosition)
+        .limit(1)
+        .next();
+      return doc ? toProduct(doc as Record<string, unknown> & { _id: ObjectId }) : null;
+    },
+    ['homepage-product-v1', String(safePosition)],
+    { revalidate: 300, tags: ['products'] },
+  );
+
+  return readProductAtPosition();
 }
 
 export function invalidateProductCaches(productId?: string) {
