@@ -17,7 +17,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!ObjectId.isValid(id)) return NextResponse.json({ error: 'Invalid product id' }, { status: 400 });
   const product = await getCachedProductById(id);
   if (!product) return NextResponse.json(null, { status: 404 });
-  return NextResponse.json(product, { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } });
+  return NextResponse.json(product, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
