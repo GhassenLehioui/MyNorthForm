@@ -10,7 +10,7 @@ import type { Product } from '../data';
 
 export default function ProductDetailClient({ id }: { id: string }) {
   const { locale, t, dir } = useI18n();
-  const { getProduct, rememberProducts } = useProductCache();
+  const { getProduct, isFresh, markViewed, rememberProducts } = useProductCache();
   const [product, setProduct] = useState<Product | null>(() => getProduct(id));
   const [loading, setLoading] = useState(() => !getProduct(id));
   const [name, setName] = useState('');
@@ -27,34 +27,36 @@ export default function ProductDetailClient({ id }: { id: string }) {
   useEffect(() => {
     const cachedProduct = getProduct(id);
     if (cachedProduct) {
+      markViewed(id);
       setProduct(cachedProduct);
       setLoading(false);
-      return;
+      if (isFresh(id)) return;
+    } else {
+      setProduct(null);
+      setLoading(true);
     }
 
     let active = true;
-    setProduct(null);
-    setLoading(true);
     fetch(`/api/products/${id}`)
       .then((response) => response.ok ? response.json() : null)
       .then((data: Product | null) => {
         if (!active) return;
         if (data) {
-          rememberProducts([data]);
+          rememberProducts([data], true);
           setProduct(data);
-        } else {
+        } else if (!cachedProduct) {
           setProduct(null);
         }
       })
       .catch(() => {
-        if (active) setProduct(null);
+        if (active && !cachedProduct) setProduct(null);
       })
       .finally(() => {
         if (active) setLoading(false);
       });
 
     return () => { active = false; };
-  }, [id, getProduct, rememberProducts]);
+  }, [id, getProduct, isFresh, markViewed, rememberProducts]);
 
   if (loading) return <div className="product-page shell">{t.loading}</div>;
   if (!product) return <div className="product-page shell">Product not found.</div>;
