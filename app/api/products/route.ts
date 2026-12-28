@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   const page = Math.max(Number(searchParams.get('page') || 1), 1);
   const category = searchParams.get('category') || '';
   const result = await getCachedProductPage(limit, page, category);
-  return NextResponse.json(result, { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } });
+  return NextResponse.json(result, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export async function POST(request: Request) {
