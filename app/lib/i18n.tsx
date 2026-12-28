@@ -30,14 +30,11 @@ const messages = {
 type I18nValue = { locale: Locale; dir: 'rtl' | 'ltr'; t: typeof messages.fr; setLocale: (locale: Locale) => void };
 const I18nContext = createContext<I18nValue | null>(null);
 
-export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocale] = useState<Locale>('fr');
-  useEffect(() => {
-    const saved = window.localStorage.getItem('market-locale');
-    if (saved === 'fr' || saved === 'ar') setLocale(saved);
-  }, []);
+export function I18nProvider({ children, initialLocale = 'fr' }: { children: React.ReactNode; initialLocale?: Locale }) {
+  const [locale, setLocale] = useState<Locale>(initialLocale);
   useEffect(() => {
     window.localStorage.setItem('market-locale', locale);
+    document.cookie = `market-locale=${locale}; Path=/; Max-Age=31536000; SameSite=Lax`;
     document.documentElement.lang = locale;
     document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
   }, [locale]);

@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "migrate:products": "node scripts/migrate-products-to-northform.mjs"
+    "migrate:products": "node scripts/migrate-products-to-northform.mjs",
+    "migrate:orders": "node scripts/backfill-order-product-ids.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.23.0",

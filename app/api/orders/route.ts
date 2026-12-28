@@ -26,7 +26,7 @@ export async function GET(request: Request) {
     id: doc._id.toString(), productId: doc.productId, productTitle: doc.productTitle,
     quantity: doc.quantity || 1, size: doc.size || '', productPrice: doc.productPrice, customerName: doc.customerName, customerPhone: doc.customerPhone,
     customerCountry: doc.customerCountry, customerCity: doc.customerCity,
-    status: doc.status || 'pending', createdAt: doc.createdAt,
+    status: doc.status || 'pending', isRead: doc.isRead === true, createdAt: doc.createdAt,
   }));
   return NextResponse.json({ orders, page, limit, total });
 }
@@ -49,14 +49,14 @@ export async function POST(request: Request) {
   const product = await db.collection('products').findOne({ _id: new ObjectId(data.productId), available: { $ne: false } }, { projection: { title: 1, titleFr: 1, price: 1, sizes: 1 } });
   if (!product) return NextResponse.json({ error: 'This product is unavailable.' }, { status: 404 });
   const requestedSize = typeof data.size === 'string' ? data.size : '';
-  if (Array.isArray(product.sizes) && product.sizes.length && !product.sizes.includes(requestedSize)) return NextResponse.json({ error: 'Selected size is unavailable.' }, { status: 400 });
+  // Sizes are customer requests, not a live per-size inventory constraint. The store confirms availability manually.
 
   const orderDoc = {
     productId: product._id.toString(), productTitle: product.titleFr || product.title,
     productPrice: Number(product.price), quantity, size: requestedSize,
     customerName, customerPhone, customerCountry: 'Tunisia', customerCity,
     ...(typeof data.requestId === 'string' && { requestId: data.requestId.slice(0, 64) }),
-    status: 'pending', createdAt: new Date().toISOString(),
+    status: 'pending', isRead: false, createdAt: new Date().toISOString(),
   };
   const orders = db.collection('orders');
   // A resent or double-clicked form carries the same requestId and must not create a second order.
