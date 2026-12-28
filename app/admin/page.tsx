@@ -6,10 +6,12 @@ import { useRouter } from 'next/navigation';
 import { MessageCircle, CheckCircle2, Trash2, LogOut, Pencil, X } from 'lucide-react';
 import { Order, Product } from '../data';
 import { useI18n } from '../lib/i18n';
+import { useProductCache } from '../components/ProductCacheProvider';
 
 export default function AdminDashboard() {
   const router = useRouter();
   const { locale, dir } = useI18n();
+  const { rememberProducts, removeProduct } = useProductCache();
   const tr = (ar: string, fr: string) => locale === 'ar' ? ar : fr;
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -39,7 +41,7 @@ export default function AdminDashboard() {
       if (res.status === 401) setIsLoggedIn(false);
       return res.ok ? res.json() : null;
     }).then(data => { if (data) setOrdersList(data.orders || []); });
-    fetch(`/api/products?limit=48&t=${Date.now()}`).then(res => res.ok ? res.json() : { products: [] }).then(data => setProductsList(data.products || []));
+    fetch(`/api/products?limit=48&t=${Date.now()}`).then(res => res.ok ? res.json() : { products: [] }).then(data => { setProductsList(data.products || []); rememberProducts(data.products || [], true); });
   };
 
   // التحقق من وجود جلسة سارية بالفعل (مثلاً بعد تحديث الصفحة)
@@ -61,7 +63,7 @@ export default function AdminDashboard() {
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 4 * 1024 * 1024) return setError('الصورة يجب ألا تتجاوز 4 ميغابايت.');
+    if (file.size > 4 * 1024 * 1024) return setError(tr('الصورة يجب ألا تتجاوز 4 ميغابايت.', 'L’image ne doit pas dépasser 4 Mo.'));
     const preview = URL.createObjectURL(file);
     setImagePreview(preview);
     setError('');
@@ -70,11 +72,11 @@ export default function AdminDashboard() {
       form.append('file', file);
       const response = await fetch('/api/upload', { method: 'POST', body: form });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Image upload failed');
+      if (!response.ok) throw new Error(data.error || tr('تعذر رفع الصورة.', 'Échec du téléversement de l’image.'));
       setImage(data.url);
     } catch (err) {
       setImagePreview(null);
-      setError(err instanceof Error ? err.message : 'تعذر رفع الصورة.');
+      setError(err instanceof Error ? err.message : tr('تعذر رفع الصورة.', 'Impossible de téléverser l’image.'));
     }
   };
 
@@ -98,7 +100,7 @@ export default function AdminDashboard() {
         setError(data.error || tr('حدث خطأ أثناء تسجيل الدخول.', 'Une erreur est survenue pendant la connexion.'));
       }
     } catch {
-      setError('تعذر الاتصال بالسيرفر، حاولي مرة أخرى.');
+      setError(tr('تعذر الاتصال بالخادم، حاول مرة أخرى.', 'Impossible de contacter le serveur. Réessayez.'));
     } finally {
       setIsSubmittingLogin(false);
     }
@@ -136,7 +138,7 @@ export default function AdminDashboard() {
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !titleAr.trim() || !price || !image) {
-      setError('أدخل اسم المنتج باللغتين والسعر وارفع صورة المنتج.');
+      setError(tr('أدخل اسم المنتج باللغتين والسعر وارفع صورة المنتج.', 'Veuillez saisir le nom du produit dans les deux langues, le prix et une image.'));
       return;
     }
     setIsSavingProduct(true);
@@ -154,14 +156,14 @@ export default function AdminDashboard() {
         }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'تعذر حفظ المنتج.');
-      alert(editingProductId ? 'تم تحديث المنتج بنجاح!' : 'تم نشر المنتج بنجاح!');
+      if (!response.ok) throw new Error(data.error || tr('تعذر حفظ المنتج.', 'Impossible d’enregistrer le produit.'));
+      alert(editingProductId ? tr('تم تحديث المنتج بنجاح!', 'Le produit a été mis à jour.') : tr('تم نشر المنتج بنجاح!', 'Le produit a été publié.'));
       resetProductForm();
       setActiveTab('manage');
       loadData();
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر حفظ المنتج.');
+      setError(err instanceof Error ? err.message : tr('تعذر حفظ المنتج.', 'Impossible d’enregistrer le produit.'));
     } finally {
       setIsSavingProduct(false);
     }
@@ -170,13 +172,17 @@ export default function AdminDashboard() {
   const runAction = async (url: string, method: 'PATCH' | 'DELETE', body?: Record<string, string>) => {
     const res = await fetch(url, { method, ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) }).catch(() => null);
     if (res?.status === 401) return setIsLoggedIn(false);
-    if (!res?.ok) return alert('تعذر تنفيذ العملية. حاول مرة أخرى.');
+    if (!res?.ok) return alert(tr('تعذر تنفيذ العملية. حاول مرة أخرى.', 'Impossible d’effectuer cette opération. Réessayez.'));
+    if (method === 'DELETE' && url.startsWith('/api/products/')) {
+      const deletedProductId = url.split('/').pop();
+      if (deletedProductId) removeProduct(deletedProductId);
+    }
     loadData();
     router.refresh();
   };
 
   const handleDeleteProduct = async (id: string, title: string) => {
-    if (confirm(`هل تريد حذف "${title}" نهائياً؟`)) await runAction(`/api/products/${id}`, 'DELETE');
+    if (confirm(tr(`هل تريد حذف "${title}" نهائياً؟`, `Voulez-vous supprimer définitivement « ${title} » ?`))) await runAction(`/api/products/${id}`, 'DELETE');
   };
 
   const handleConfirmOrder = (id: string) => runAction(`/api/orders/${id}`, 'PATCH', { action: 'confirm' });
@@ -192,13 +198,13 @@ export default function AdminDashboard() {
   };
 
   const handleDeleteOrder = async (id: string) => {
-    if (confirm('هل تريد حذف هذه الطلبية نهائياً؟')) await runAction(`/api/orders/${id}`, 'DELETE');
+    if (confirm(tr('هل تريد حذف هذه الطلبية نهائياً؟', 'Voulez-vous supprimer définitivement cette commande ?'))) await runAction(`/api/orders/${id}`, 'DELETE');
   };
 
   const getWhatsappLink = (phone: string) => `https://wa.me/216${phone.replace(/\D/g, '').slice(-8)}`;
 
   if (checkingSession) {
-    return <div className="text-center py-32 text-stone-400 text-sm font-light">جاري التحقق من الجلسة...</div>;
+    return <div className="text-center py-32 text-stone-400 text-sm font-light">{tr('جاري التحقق من الجلسة...', 'Vérification de la session...')}</div>;
   }
 
   if (!isLoggedIn) {
@@ -239,28 +245,28 @@ export default function AdminDashboard() {
           </button>
         </div>
         <button onClick={handleLogout} className="flex items-center gap-1.5 text-xs font-bold text-stone-400 hover:text-stone-900 transition pb-3">
-          <LogOut size={14} /> خروج
+          <LogOut size={14} /> {tr('خروج', 'Déconnexion')}
         </button>
       </div>
 
       {activeTab === 'products' && (
         <div className="bg-white border border-stone-200/60 p-8 rounded-lg shadow-sm">
-          <h2 className="text-lg font-medium mb-6">{editingProductId ? "تعديل المنتج وتغيير صورته" : "إضافة منتج جديد"}</h2>
+          <h2 className="text-lg font-medium mb-6">{editingProductId ? tr('تعديل المنتج وتغيير صورته', 'Modifier le produit et son image') : tr('إضافة منتج جديد', 'Ajouter un nouveau produit')}</h2>
           <form onSubmit={handleSaveProduct} className="space-y-6">
             {error && <p className="text-sm text-red-600">{error}</p>}
             <div>
               <label className="block text-xs font-bold text-stone-400 uppercase mb-1">Nom du produit (français) *</label>
-              <input type="text" required className="w-full p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="مثال: قميص أكسفورد كلاسيكي" value={title} onChange={e => setTitle(e.target.value)} />
-              <input type="text" required className="w-full mt-3 p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="اسم المنتج بالعربية" value={titleAr} onChange={e => setTitleAr(e.target.value)} />
+              <input type="text" required className="w-full p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="Ex. : Chemise Oxford classique" dir="ltr" lang="fr" value={title} onChange={e => setTitle(e.target.value)} />
+              <input type="text" required className="w-full mt-3 p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="اسم المنتج بالعربية" dir="rtl" lang="ar" value={titleAr} onChange={e => setTitleAr(e.target.value)} />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-stone-400 uppercase mb-1">السعر (د.ت) *</label>
-              <input type="number" required className="w-full p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="220" value={price} onChange={e => setPrice(e.target.value)} />
+              <label className="block text-xs font-bold text-stone-400 uppercase mb-1">{tr('السعر (د.ت) *', 'Prix (TND) *')}</label>
+              <input type="number" dir="ltr" lang={locale} required className="w-full p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="220" value={price} onChange={e => setPrice(e.target.value)} />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-stone-400 uppercase mb-2">صورة المنتج (Cloudinary) *</label>
+              <label className="block text-xs font-bold text-stone-400 uppercase mb-2">{tr('صورة المنتج (Cloudinary) *', 'Image du produit (Cloudinary) *')}</label>
               <div className="flex items-center gap-4 border border-dashed border-stone-300 p-4 rounded-md bg-stone-50">
                 <input type="file" accept="image/*" required={!image} onChange={handleImageUpload} className="text-xs text-stone-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-stone-900 file:text-white hover:file:bg-stone-800 cursor-pointer" />
                 {imagePreview && <img src={imagePreview} alt="Preview" className="h-16 w-12 object-cover rounded border bg-white shadow-sm" />}
@@ -268,9 +274,9 @@ export default function AdminDashboard() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-stone-400 uppercase mb-1">وصف المنتج (اختياري)</label>
-              <textarea rows={3} className="w-full p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="أضف تفاصيل القماش والمقاس والقصّة..." value={description} onChange={e => setDescription(e.target.value)} />
-              <textarea rows={3} className="w-full mt-3 p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="وصف المنتج بالعربية..." value={descriptionAr} onChange={e => setDescriptionAr(e.target.value)} />
+              <label className="block text-xs font-bold text-stone-400 uppercase mb-1">{tr('وصف المنتج (اختياري)', 'Description du produit (facultatif)')}</label>
+              <textarea rows={3} className="w-full p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="Décrivez le tissu, la taille et la coupe..." dir="ltr" lang="fr" value={description} onChange={e => setDescription(e.target.value)} />
+              <textarea rows={3} className="w-full mt-3 p-3 border border-stone-200 rounded-md outline-none focus:border-stone-900 text-sm" placeholder="وصف المنتج بالعربية..." dir="rtl" lang="ar" value={descriptionAr} onChange={e => setDescriptionAr(e.target.value)} />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
@@ -278,14 +284,14 @@ export default function AdminDashboard() {
                 <option value="shirts">Chemises</option><option value="casual">Casual</option><option value="streetwear">Streetwear</option><option value="formal">Élégance</option>
               </select>
               <input aria-label="Tailles" placeholder="S, M, L" value={sizes} onChange={e => setSizes(e.target.value)} className="p-3 border border-stone-200 rounded-md" />
-              <label className="flex items-center gap-2"><input type="checkbox" checked={available} onChange={e => setAvailable(e.target.checked)} /> متوفر</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={available} onChange={e => setAvailable(e.target.checked)} /> {tr('متوفر', 'Disponible')}</label>
             </div>
 
             <div className="flex gap-3">
               <button type="submit" disabled={isSavingProduct} className="flex-1 bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold tracking-widest uppercase py-4 rounded-md transition shadow-sm disabled:opacity-50">
-                {isSavingProduct ? 'جارٍ الحفظ...' : editingProductId ? 'حفظ التعديلات' : 'حفظ ونشر المنتج'}
+                {isSavingProduct ? tr('جارٍ الحفظ...', 'Enregistrement...') : editingProductId ? tr('حفظ التعديلات', 'Enregistrer les modifications') : tr('حفظ ونشر المنتج', 'Enregistrer et publier')}
               </button>
-              {editingProductId && <button type="button" onClick={resetProductForm} className="px-5 border border-stone-300 rounded-md text-sm flex items-center gap-2"><X size={15} /> إلغاء</button>}
+              {editingProductId && <button type="button" onClick={resetProductForm} className="px-5 border border-stone-300 rounded-md text-sm flex items-center gap-2"><X size={15} /> {tr('إلغاء', 'Annuler')}</button>}
             </div>
           </form>
         </div>

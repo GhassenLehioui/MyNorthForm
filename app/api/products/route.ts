@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { getDb } from '@/app/lib/mongodb';
+import { getCachedProductPage, invalidateProductCaches } from '@/app/lib/product-cache';
 import { cookies } from 'next/headers';
 import { verifySessionToken, SESSION_COOKIE_NAME } from '@/app/lib/auth';
 
@@ -14,17 +15,9 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const limit = Math.min(Math.max(Number(searchParams.get('limit') || 12), 1), 48);
   const page = Math.max(Number(searchParams.get('page') || 1), 1);
-  const category = searchParams.get('category');
-  const filter = category ? { category } : {};
-  const db = await getDb();
-  const [docs, total] = await Promise.all([
-    db.collection('products').find(filter, { projection: { title: 1, titleFr: 1, titleAr: 1, price: 1, image: 1, available: 1, description: 1, descriptionFr: 1, descriptionAr: 1, category: 1, sizes: 1 } }).sort({ _id: -1 }).skip((page - 1) * limit).limit(limit).toArray(),
-    db.collection('products').countDocuments(filter),
-  ]);
-  return NextResponse.json({
-    products: docs.map((doc) => ({ id: doc._id.toString(), ...doc, _id: undefined })),
-    page, limit, total, hasMore: page * limit < total,
-  }, { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } });
+  const category = searchParams.get('category') || '';
+  const result = await getCachedProductPage(limit, page, category);
+  return NextResponse.json(result, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export async function POST(request: Request) {
@@ -44,6 +37,7 @@ export async function POST(request: Request) {
     createdAt: new Date(),
   };
   const result = await db.collection('products').insertOne(productDoc);
+  invalidateProductCaches();
   revalidatePath('/');
   return NextResponse.json({ ...productDoc, id: result.insertedId.toString() }, { status: 201 });
 }

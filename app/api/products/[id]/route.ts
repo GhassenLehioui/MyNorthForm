@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { getDb } from '@/app/lib/mongodb';
+import { getCachedProductById, invalidateProductCaches } from '@/app/lib/product-cache';
 import { ObjectId } from 'mongodb';
 import { cookies } from 'next/headers';
 import { verifySessionToken, SESSION_COOKIE_NAME } from '@/app/lib/auth';
@@ -14,10 +15,9 @@ async function isAdmin() {
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!ObjectId.isValid(id)) return NextResponse.json({ error: 'Invalid product id' }, { status: 400 });
-  const db = await getDb();
-  const doc = await db.collection('products').findOne({ _id: new ObjectId(id) });
-  if (!doc) return NextResponse.json(null, { status: 404 });
-  return NextResponse.json({ id: doc._id.toString(), title: doc.title, titleFr: doc.titleFr, titleAr: doc.titleAr, price: doc.price, category: doc.category, image: doc.image, available: doc.available, description: doc.description, descriptionFr: doc.descriptionFr, descriptionAr: doc.descriptionAr, sizes: doc.sizes || [] }, { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } });
+  const product = await getCachedProductById(id);
+  if (!product) return NextResponse.json(null, { status: 404 });
+  return NextResponse.json(product, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -54,7 +54,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     } },
   );
   if (!result.matchedCount) return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+  invalidateProductCaches(id);
   revalidatePath('/');
+  revalidatePath(`/product/${id}`);
   return NextResponse.json({ success: true });
 }
 
@@ -64,6 +66,8 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   if (!ObjectId.isValid(id)) return NextResponse.json({ error: 'Invalid product id' }, { status: 400 });
   const db = await getDb();
   await db.collection('products').deleteOne({ _id: new ObjectId(id) });
+  invalidateProductCaches(id);
   revalidatePath('/');
+  revalidatePath(`/product/${id}`);
   return NextResponse.json({ success: true });
 }

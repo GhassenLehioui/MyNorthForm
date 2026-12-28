@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import './globals.css';
 import { I18nProvider } from './lib/i18n';
 import SiteShell from './components/SiteShell';
+import { ProductCacheProvider } from './components/ProductCacheProvider';
 
 export const metadata: Metadata = {
   title: 'NORTHFORM — Men’s Goods',
@@ -14,7 +15,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const initialLocale = cookieStore.get('market-locale')?.value === 'ar' ? 'ar' : 'fr';
   return <html lang={initialLocale} dir={initialLocale === 'ar' ? 'rtl' : 'ltr'}>
     <body>
-      <I18nProvider initialLocale={initialLocale}><SiteShell>{children}</SiteShell></I18nProvider>
+      <I18nProvider initialLocale={initialLocale}><ProductCacheProvider><SiteShell>{children}</SiteShell></ProductCacheProvider></I18nProvider>
     </body>
   </html>;
 }
