@@ -13,7 +13,8 @@ type CacheEntry = {
 };
 
 type ProductCacheValue = {
-  rememberProducts: (products: Product[]) => void;
+  rememberProducts: (products: Product[], force?: boolean) => void;
+  removeProduct: (id: string) => void;
   getProduct: (id: string) => Product | null;
 };
 
@@ -22,13 +23,13 @@ const ProductCacheContext = createContext<ProductCacheValue | null>(null);
 export function ProductCacheProvider({ children }: { children: React.ReactNode }) {
   const cache = useRef(new Map<string, CacheEntry>());
 
-  const rememberProducts = useCallback((products: Product[]) => {
+  const rememberProducts = useCallback((products: Product[], force = false) => {
     const now = Date.now();
 
     for (const product of products) {
       const current = cache.current.get(product.id);
       // Do not overwrite a recently cached detail with an older list response.
-      if (current && now - current.cachedAt < PRODUCT_CACHE_TTL_MS) continue;
+      if (!force && current && now - current.cachedAt < PRODUCT_CACHE_TTL_MS) continue;
 
       cache.current.set(product.id, {
         product,
@@ -54,6 +55,10 @@ export function ProductCacheProvider({ children }: { children: React.ReactNode }
     }
   }, []);
 
+  const removeProduct = useCallback((id: string) => {
+    cache.current.delete(id);
+  }, []);
+
   const getProduct = useCallback((id: string) => {
     const entry = cache.current.get(id);
     if (!entry) return null;
@@ -71,7 +76,7 @@ export function ProductCacheProvider({ children }: { children: React.ReactNode }
     return entry.product;
   }, []);
 
-  const value = useMemo(() => ({ rememberProducts, getProduct }), [rememberProducts, getProduct]);
+  const value = useMemo(() => ({ rememberProducts, getProduct, removeProduct }), [rememberProducts, getProduct, removeProduct]);
 
   return <ProductCacheContext.Provider value={value}>{children}</ProductCacheContext.Provider>;
 }
