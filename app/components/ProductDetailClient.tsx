@@ -38,13 +38,17 @@ export default function ProductDetailClient({ id }: { id: string }) {
 
     let active = true;
     fetch(`/api/products/${id}`)
-      .then((response) => response.ok ? response.json() : null)
+      .then((response) => {
+        if (response.status === 404) return null;
+        if (!response.ok) throw new Error('Unable to refresh product details.');
+        return response.json();
+      })
       .then((data: Product | null) => {
         if (!active) return;
         if (data) {
           rememberProducts([data], true);
           setProduct(data);
-        } else if (!cachedProduct) {
+        } else {
           setProduct(null);
         }
       })
