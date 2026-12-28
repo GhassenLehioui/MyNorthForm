@@ -28,12 +28,7 @@ export default function ProductDetailClient({ id }: { id: string }) {
     const cachedProduct = getProduct(id);
     if (cachedProduct) {
       markViewed(id);
-      setProduct(cachedProduct);
-      setLoading(false);
       if (isFresh(id)) return;
-    } else {
-      setProduct(null);
-      setLoading(true);
     }
 
     let active = true;
