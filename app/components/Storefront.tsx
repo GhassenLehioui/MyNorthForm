@@ -2,10 +2,11 @@
 
 import Image from './SmartImage';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUpRight, MoveUpRight } from 'lucide-react';
 import { Product } from '../data';
 import { useI18n } from '../lib/i18n';
+import { useProductCache } from './ProductCacheProvider';
 
 const categories = [
   { key: 'shirts', image: 'https://images.unsplash.com/photo-1603252109303-2751441dd157?auto=format&fit=crop&w=900&q=85' },
@@ -16,6 +17,8 @@ const categories = [
 
 export default function Storefront({ products: initial }: { products: Product[] }) {
   const [products, setProducts] = useState(initial);
+  const { rememberProducts } = useProductCache();
+  useEffect(() => { rememberProducts(initial); }, [initial, rememberProducts]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(initial.length === 12);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -26,6 +29,7 @@ export default function Storefront({ products: initial }: { products: Product[] 
       const res = await fetch(`/api/products?limit=12&page=${nextPage}${nextCategory && `&category=${nextCategory}`}`);
       if (!res.ok) return;
       const data = await res.json();
+      rememberProducts(data.products as Product[]);
       setProducts(list => nextPage === 1 ? data.products : [...list, ...data.products.filter((p: Product) => !list.some(x => x.id === p.id))]);
       setCategory(nextCategory);
       setPage(nextPage);
